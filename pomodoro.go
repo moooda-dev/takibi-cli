@@ -52,6 +52,21 @@ func (p *pomodoro) update(now time.Time) bool {
 	return true
 }
 
+// setLength は、モード m の長さを変える。
+// いま m の最中なら、新しい長さで数え直して true を返す。
+func (p *pomodoro) setLength(m mode, d time.Duration, now time.Time) bool {
+	if m == focus {
+		p.focusFor = d
+	} else {
+		p.restFor = d
+	}
+	if p.mode != m {
+		return false
+	}
+	p.endsAt = now.Add(d)
+	return true
+}
+
 // clock は、残り時間を "24:59" の形にする。
 func (p *pomodoro) clock(now time.Time) string {
 	// 秒未満は切り上げる。始まりが 25:00、終わる直前が 00:01 になる

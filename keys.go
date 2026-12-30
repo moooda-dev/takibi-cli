@@ -23,7 +23,7 @@ func watchKeys() (keys <-chan byte, restore func()) {
 		return nil, func() {}
 	}
 
-	ch := make(chan byte)
+	ch := make(chan byte, 64)
 	go func() {
 		buf := make([]byte, 32)
 		for {
@@ -31,8 +31,9 @@ func watchKeys() (keys <-chan byte, restore func()) {
 			if err != nil {
 				return
 			}
-			// 矢印キーなどは、ESC から始まる数文字でまとめて届く。使わないので読み飛ばす
-			if n > 0 && buf[0] != 0x1b {
+			// 矢印キーなどは、ESC から始まる数文字でまとめて届く。使わないので読み飛ばす。
+			// ESC だけなら、Esc キーが押されたということ
+			if n == 1 || n > 0 && buf[0] != keyEsc {
 				for _, key := range buf[:n] {
 					ch <- key
 				}
