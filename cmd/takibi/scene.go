@@ -61,8 +61,12 @@ func (s *scene) update(level float64) {
 	s.light += (target - s.light) * 0.35
 }
 
+// faint は、透過のときに描かない炎の明るさ。これより暗いと、背景の上で黒い汚れに見える。
+const faint = 85
+
 // paint は、奥から順に色を重ねて1枚の絵にする。redness は炎を赤く寄せる強さ（0〜1）。
-func (s *scene) paint(redness float64) [][]rgb {
+// transparent なら、炎や薪のないところを塗らずに残す。
+func (s *scene) paint(redness float64, transparent bool) [][]rgb {
 	canvas := make([][]rgb, s.lay.height)
 
 	// 薪と、その手前の炎。さらに煙と光のにじみを重ねる
@@ -70,7 +74,14 @@ func (s *scene) paint(redness float64) [][]rgb {
 		canvas[y] = make([]rgb, s.lay.width)
 		for x := range canvas[y] {
 			fire := redden(colorOf(s.heat[y][x]), redness)
-			canvas[y][x] = s.haze(s.wood[y][x].cover(fire, s.light, s.ember(x, y)), x, y, redness)
+			c := s.wood[y][x].cover(fire, s.light, s.ember(x, y))
+			switch {
+			case !transparent:
+				c = s.haze(c, x, y, redness)
+			case !s.wood[y][x].covered && fire.r < faint:
+				c = unpainted
+			}
+			canvas[y][x] = c
 		}
 	}
 
@@ -78,6 +89,9 @@ func (s *scene) paint(redness float64) [][]rgb {
 	for i := range s.coals {
 		c := &s.coals[i]
 		fire := canvas[c.y][c.x]
+		if fire == unpainted {
+			fire = rgb{}
+		}
 		// 青を減らして透かし、白い炎の中でも灰色に濁らないようにする
 		through := rgb{fire.r * 0.75, fire.g * 0.5, fire.b * 0.15}
 		canvas[c.y][c.x] = mix(through, 1, redden(c.color(s.light), redness), 0.8)
@@ -119,5 +133,8 @@ func (s *scene) dot(canvas [][]rgb, x, y, heat float64) {
 		return
 	}
 	c, old := colorOf(heat), canvas[iy][ix]
+	if old == unpainted && c.r < faint {
+		return
+	}
 	canvas[iy][ix] = rgb{max(c.r, old.r), max(c.g, old.g), max(c.b, old.b)}
 }

@@ -55,7 +55,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"focus abc", "break -1", "firewood log", "sound x", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"focus abc", "break -1", "firewood log", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {
@@ -232,5 +232,22 @@ func TestSoundToggleWithoutFile(t *testing.T) {
 	}
 	if text, _, _ := s.prompt.line(now); cells(text) > screenCols {
 		t.Errorf("案内の幅が %d", cells(text))
+	}
+}
+
+// 透過のときは、画面のどこにも黒の背景を指定しないこと。t で戻せること。
+func TestTransparentToggle(t *testing.T) {
+	now := time.Now()
+	black := background(false)
+	s := newTestSession(now)
+	for i, want := range []bool{true, false, true} {
+		typeKeys(s, "t", now)
+		for _, watching := range []bool{true, false} {
+			s.watching = watching
+			s.relight()
+			if got := !strings.Contains(s.render(now), black); got != want {
+				t.Errorf("%d 回目、鑑賞=%v: 透過=%v、want %v", i+1, watching, got, want)
+			}
+		}
 	}
 }
