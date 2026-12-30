@@ -1,0 +1,253 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func newTestSession(now time.Time) *session {
+	s := &session{timer: newPomodoro(now, focusTime, breakTime), usage: newMemory(), wood: "tipi", showApps: true, stars: true, cols: 80, rows: 24}
+	s.relight()
+	return s
+}
+
+// typeKeys は、文字列を1文字ずつ打つ。
+func typeKeys(s *session, text string, now time.Time) {
+	for i := 0; i < len(text); i++ {
+		s.press(text[i], now)
+	}
+}
+
+func TestCommands(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	s := newTestSession(now)
+
+	typeKeys(s, ":focus 50\r", now)
+	if got := s.timer.clock(now); got != "50:00" || s.prompt.failed {
+		t.Errorf("集中が50分にならない: %s（%s）", got, s.prompt.message)
+	}
+	typeKeys(s, ":break 90s\r", now)
+	if got := s.timer.clock(now); got != "50:00" {
+		t.Errorf("休憩を変えたのに集中の残り時間が変わった: %s", got)
+	}
+	typeKeys(s, ":skip\r", now)
+	if !s.timer.update(now) || s.timer.mode != rest || s.timer.clock(now) != "01:30" {
+		t.Errorf("休憩へ進まない: %s", s.timer.clock(now))
+	}
+	for _, c := range []struct{ line, want string }{
+		{"firewood", "yagura"}, {"firewood", "tipi"}, {"firewood yagura", "yagura"}, {"firewood tipi", "tipi"},
+	} {
+		if typeKeys(s, ":"+c.line+"\r", now); s.wood != c.want {
+			t.Errorf("%s のあと: %s", c.line, s.wood)
+		}
+	}
+	typeKeys(s, ":memory off\r", now)
+	if s.showApps {
+		t.Error("内訳が消えない")
+	}
+	typeKeys(s, ":quit\r", now)
+	if !s.quit {
+		t.Error("終わらない")
+	}
+}
+
+// 間違ったコマンドはエラーを出し、何も変えないこと。
+func TestBadCommands(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, line := range []string{"focus abc", "break -1", "firewood log", "notify x", "stars x", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
+		s := newTestSession(now)
+		typeKeys(s, ":"+line+"\r", now)
+		if !s.prompt.failed || s.prompt.message == "" {
+			t.Errorf("%q がエラーにならない: %q", line, s.prompt.message)
+		}
+		if s.timer.clock(now) != "25:00" || s.wood != "tipi" || !s.showApps || s.quit {
+			t.Errorf("%q で設定が変わった", line)
+		}
+	}
+}
+
+// 入力中は w や q もただの文字になり、Esc・Backspace・Ctrl+C が効くこと。
+func TestPromptEditing(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+
+	typeKeys(s, ":wqm", now)
+	if s.prompt.text != "wqm" || s.quit || s.wood != "tipi" {
+		t.Errorf("入力中にキー操作が動いた: %q", s.prompt.text)
+	}
+	typeKeys(s, "\x7f\x7f", now)
+	if s.prompt.text != "w" {
+		t.Errorf("Backspace で消えない: %q", s.prompt.text)
+	}
+	typeKeys(s, "\x1b", now)
+	if s.prompt.open {
+		t.Error("Esc で閉じない")
+	}
+	typeKeys(s, ":abc\x03", now)
+	if !s.quit {
+		t.Error("入力中に Ctrl+C で終わらない")
+	}
+}
+
+// 案内や長い入力も、画面の幅に収まること。
+func TestPromptFitsScreen(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	s.prompt.start()
+	for i := 0; i < 200; i++ {
+		s.press('a', now)
+	}
+	text, _, _ := s.prompt.line(now)
+	questions := []string{timeQuestion("集中", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
+	for _, line := range append(questions, keyHint, helpText, text) {
+		if cells(line) > screenCols {
+			t.Errorf("幅が %d: %s", cells(line), line)
+		}
+	}
+	typeKeys(s, "\r", now) // 長いエラーも収まる
+	if text, _, _ := s.prompt.line(now); cells(text) > screenCols {
+		t.Errorf("エラーの幅が %d", cells(text))
+	}
+}
+
+// 鑑賞モードで p を押し、質問に答えると、その長さでポモドーロが始まること。
+func TestPomodoroQuestions(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct {
+		keys        string
+		watching    bool
+		focus, rest time.Duration
+	}{
+		{"p\r\r", false, focusTime, breakTime}, // Enter だけなら、もとの長さ
+		{"p50\r10\r", false, 50 * time.Minute, 10 * time.Minute},
+		{"pabc\r0\r90s\r\r", false, 90 * time.Second, breakTime}, // 間違えたら聞き直す
+		{"p\x1b", true, focusTime, breakTime},
+		{"p50\r\x1b", true, focusTime, breakTime}, // 途中でやめたら、何も変えない
+	} {
+		s := newTestSession(now)
+		s.watching = true
+		typeKeys(s, c.keys, now)
+		if s.watching != c.watching || s.timer.focusFor != c.focus || s.timer.restFor != c.rest || s.prompt.open {
+			t.Errorf("%q: 鑑賞=%v 集中=%v 休憩=%v 入力欄=%v", c.keys, s.watching, s.timer.focusFor, s.timer.restFor, s.prompt.open)
+		}
+	}
+}
+
+// メモリ使用率は、集中中と鑑賞モードで見え、休憩中は見えないこと。m で内訳だけ消えること。
+func TestMemoryIsShown(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	s.usage.set(72)
+	s.apps = []app{{"Example", 2 << 30}}
+	check := func(when string, usage, apps bool) {
+		t.Helper()
+		out := s.render(now)
+		if strings.Contains(out, "メモリ 72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
+			t.Errorf("%s: 使用率は %v、内訳は %v のはず", when, usage, apps)
+		}
+	}
+	check("集中中", true, true)
+	s.watching = true
+	s.relight()
+	check("鑑賞モード", true, true)
+	typeKeys(s, "m", now)
+	check("鑑賞モードで m", true, false)
+	s.watching, s.showApps = false, true
+	s.timer.mode = rest
+	s.relight()
+	check("休憩中", false, false)
+}
+
+// 鑑賞中はタイマーが進まず、ポモドーロに戻すと最初から数えること。
+func TestSwitchModes(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, "p", now)
+	if s.mode() != watching || s.fire.lay != layoutOf(rest, 80, 24) {
+		t.Fatal("鑑賞モードにならない")
+	}
+	later := now.Add(2 * focusTime)
+	s.update(later)
+	if s.timer.mode != focus {
+		t.Error("鑑賞中にタイマーが進んだ")
+	}
+	typeKeys(s, ":skip\r", later)
+	if !s.prompt.failed {
+		t.Error("鑑賞中の skip がエラーにならない")
+	}
+	typeKeys(s, "p30\r\r", later) // 答えた時刻から、ちょうど30分を数える
+	if got := s.timer.clock(later); got != "30:00" {
+		t.Errorf("始まりの残り時間: %s", got)
+	}
+	if s.mode() != focus || s.timer.focusFor != 30*time.Minute || s.fire.lay != layoutOf(focus, 80, 24) {
+		t.Error("ポモドーロが始まらない")
+	}
+	typeKeys(s, ":focus\r45\r", now) // 長さを書かなければ質問する
+	if s.timer.focusFor != 45*time.Minute {
+		t.Errorf("質問で長さが変わらない: %v", s.timer.focusFor)
+	}
+	typeKeys(s, ":watch\r", now)
+	if !s.watching {
+		t.Error("watch で鑑賞モードにならない")
+	}
+}
+
+// 音を切って戻すと、もとの音量に戻ること。
+func TestSoundToggle(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	s.sound = &sound{master: 0.5}
+
+	for _, c := range []struct {
+		keys string
+		on   bool
+	}{
+		{"s", false}, {"s", true}, {":sound off\r", false}, {":sound off\r", false},
+		{":sound on\r", true}, {":sound\r", false}, {":volume 50\r", true},
+	} {
+		typeKeys(s, c.keys, now)
+		if s.sound.on() != c.on || s.sound.master != 0.5 || s.prompt.failed {
+			t.Errorf("%q: オン=%v 音量=%v（%s）", c.keys, s.sound.on(), s.sound.master, s.prompt.message)
+		}
+		if loud := s.sound.target(rest, 1) > 0; loud != c.on {
+			t.Errorf("%q: 音が出る=%v", c.keys, loud)
+		}
+	}
+
+	typeKeys(s, ":volume 0\rs", now) // 音量 0 からオンにしたら、聞こえる音量にする
+	if !s.sound.on() || s.sound.master != 1 {
+		t.Errorf("音量 0 からオンにならない: %v", s.sound.master)
+	}
+}
+
+// 音源がないときは、落ちずに案内を出すこと。
+func TestSoundToggleWithoutFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, "s", now)
+	if s.sound != nil || !s.prompt.failed {
+		t.Errorf("案内が出ない: %q", s.prompt.message)
+	}
+	if text, _, _ := s.prompt.line(now); cells(text) > screenCols {
+		t.Errorf("案内の幅が %d", cells(text))
+	}
+}
+
+// 透過のときは、画面のどこにも黒の背景を指定しないこと。t で戻せること。
+func TestTransparentToggle(t *testing.T) {
+	now := time.Now()
+	black := background(false)
+	s := newTestSession(now)
+	for i, want := range []bool{true, false, true} {
+		typeKeys(s, "t", now)
+		for _, watching := range []bool{true, false} {
+			s.watching = watching
+			s.relight()
+			if got := !strings.Contains(s.render(now), black); got != want {
+				t.Errorf("%d 回目、鑑賞=%v: 透過=%v、want %v", i+1, watching, got, want)
+			}
+		}
+	}
+}
