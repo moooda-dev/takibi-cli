@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
-	"strings"
+	"math"
+	"strconv"
+	"unicode/utf8"
 )
 
 // rgb は1つの色。関連する値をまとめたものが構造体（struct）。
@@ -62,44 +64,103 @@ func background(transparent bool) string {
 	return "\x1b[48;2;0;0;0m"
 }
 
-// render は、絵を1フレーム分の文字列にする。row, col は描き始める左上の位置（文字、1始まり）。
-//
-// marks は、絵の代わりに文字を置くマス（星）。なければ nil でよい。
+// cell は、画面の1マスに出ているもの。
+type cell struct {
+	fg, bg rgb // 文字色と背景色。塗らないなら unpainted
+	mark   rune
+}
+
+// newCell は、上下2ピクセルの色から1マスを作る。
 //
 // ▀ は「上半分だけ塗られた文字」。文字色が上半分、背景色が下半分の色になるので、
-// 1文字で縦2ピクセルを描ける。そのため y は2つずつ進む。
-func render(canvas [][]rgb, marks map[[2]int]glyph, row, col int) string {
-	var sb strings.Builder // 文字列を少しずつ組み立てる道具
+// 1文字で縦2ピクセルを描ける。
+func newCell(top, bottom rgb) cell {
+	switch {
+	case top == unpainted && bottom == unpainted:
+		return cell{unpainted, unpainted, ' '}
+	case top == unpainted: // 下半分だけ塗る
+		return cell{bottom, unpainted, '▄'}
+	}
+	return cell{top, bottom, '▀'}
+}
 
-	for y := 0; y+1 < len(canvas); y += 2 {
-		// カーソルをこの行の描き始めへ。画面は消さずに上書きするのでちらつかない
-		fmt.Fprintf(&sb, "\x1b[%d;%dH", row+y/2, col)
+// near は、見分けがつかないほど近い色なら true を返す。
+func near(a, b rgb) bool {
+	if a == unpainted || b == unpainted {
+		return a == b
+	}
+	const slight = 2.5
+	return math.Abs(a.r-b.r) < slight && math.Abs(a.g-b.g) < slight && math.Abs(a.b-b.b) < slight
+}
 
-		for x := range canvas[y] {
-			top, bottom := canvas[y][x], canvas[y+1][x]
+// painter は、絵をターミナルに描く。前に描いたものを覚えておき、変わったマスだけを描き直す。
+// 大きな画面を毎コマ全部描き直すと、ターミナルの処理が追いつかなくなるため。
+type painter struct {
+	shown [][]cell
+}
 
-			if g, ok := marks[[2]int{y / 2, x}]; ok {
-				bg := "\x1b[49m"
-				if bottom != unpainted {
-					bg = fmt.Sprintf("\x1b[48;2;%.0f;%.0f;%.0fm", bottom.r, bottom.g, bottom.b)
-				}
-				fmt.Fprintf(&sb, "%s\x1b[38;2;%.0f;%.0f;%.0fm%c", bg, g.color.r, g.color.g, g.color.b, g.mark)
-				continue
-			}
+// forget は、覚えているものを捨てる。画面を消したときに呼ぶ。次は全部描き直す。
+func (p *painter) forget() { p.shown = nil }
 
-			// 38;2;R;G;B が文字色、48;2;R;G;B が背景色、49 が背景色の指定なし
-			switch {
-			case top == unpainted && bottom == unpainted:
-				sb.WriteString("\x1b[49m ")
-			case top == unpainted: // 下半分だけ塗る
-				fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[49m▄", bottom.r, bottom.g, bottom.b)
-			case bottom == unpainted: // 上半分だけ塗る
-				fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[49m▀", top.r, top.g, top.b)
-			default:
-				fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[48;2;%.0f;%.0f;%.0fm▀",
-					top.r, top.g, top.b, bottom.r, bottom.g, bottom.b)
-			}
+// render は、絵を1フレーム分の文字列にする。row, col は描き始める左上の位置（文字、1始まり）。
+// marks は、絵の代わりに文字を置くマス（星）。なければ nil でよい。
+func (p *painter) render(canvas [][]rgb, marks map[[2]int]glyph, row, col int) string {
+	rows := len(canvas) / 2
+	fresh := len(p.shown) != rows || rows > 0 && len(p.shown[0]) != len(canvas[0])
+	if fresh {
+		p.shown = make([][]cell, rows)
+		for y := range p.shown {
+			p.shown[y] = make([]cell, len(canvas[0]))
 		}
 	}
-	return sb.String()
+
+	var out []byte
+	unknown := rgb{-2, -2, -2}
+	fg, bg := unknown, unknown // いまターミナルに指定してある色。同じなら指定し直さない
+
+	for y := range p.shown { // 1文字で縦2ピクセル
+		next := -1 // カーソルがある列。続きのマスを描くなら、動かさなくてよい
+		for x := range p.shown[y] {
+			c := newCell(canvas[y*2][x], canvas[y*2+1][x])
+			if g, ok := marks[[2]int{y, x}]; ok {
+				c = cell{g.color, canvas[y*2+1][x], g.mark}
+			}
+			old := p.shown[y][x]
+			if !fresh && c.mark == old.mark && near(c.fg, old.fg) && near(c.bg, old.bg) {
+				continue
+			}
+			p.shown[y][x] = c
+
+			if next != x {
+				out = fmt.Appendf(out, "\x1b[%d;%dH", row+y, col+x)
+			}
+			if c.fg != fg && c.mark != ' ' {
+				out = appendColor(out, "38", c.fg)
+				fg = c.fg
+			}
+			if c.bg != bg {
+				out = appendColor(out, "48", c.bg)
+				bg = c.bg
+			}
+			out = utf8.AppendRune(out, c.mark)
+			next = x + 1
+		}
+	}
+	return string(out)
+}
+
+// appendColor は、色を指定するエスケープ文字列を足す。
+// kind は、文字色なら 38、背景色なら 48。背景色の unpainted は「指定なし」（49）になる。
+func appendColor(out []byte, kind string, c rgb) []byte {
+	if c == unpainted {
+		return append(out, "\x1b[49m"...)
+	}
+	out = append(out, "\x1b["...)
+	out = append(out, kind...)
+	out = append(out, ";2"...)
+	for _, v := range [3]float64{c.r, c.g, c.b} {
+		out = append(out, ';')
+		out = strconv.AppendInt(out, int64(v+0.5), 10)
+	}
+	return append(out, 'm')
 }

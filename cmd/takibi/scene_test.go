@@ -4,7 +4,7 @@ import "testing"
 
 // 長く動かしても、色が正しい範囲に収まり、火の粉がたまり続けないこと。
 func TestSceneRuns(t *testing.T) {
-	for _, lay := range []layout{focusLayout, restLayout} {
+	for _, lay := range []layout{layoutOf(focus, 80, 24), layoutOf(rest, 80, 24)} {
 		for _, level := range []float64{0, 1} {
 			s := newScene(lay, woodStyles["tipi"])
 			for i := 0; i < fps*60; i++ {
@@ -48,7 +48,7 @@ func TestCoalsGlowMoreWithLevel(t *testing.T) {
 
 // 透過のときは、炎や薪のないところを塗らず、薪は残すこと。黒の背景では、全部塗ること。
 func TestTransparentPaint(t *testing.T) {
-	s := newScene(restLayout, woodStyles["tipi"])
+	s := newScene(layoutOf(rest, 80, 24), woodStyles["tipi"])
 	for i := 0; i < 100; i++ {
 		s.update(0.5)
 	}

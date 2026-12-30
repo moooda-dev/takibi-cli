@@ -1,5 +1,7 @@
 package main
 
+import "math"
+
 // scene は、画面に描く焚き火の全部。
 type scene struct {
 	lay    layout
@@ -21,23 +23,45 @@ type scene struct {
 
 // newScene は、火をつけたばかりの焚き火を作る。
 func newScene(lay layout, logs []log) *scene {
-	return &scene{
+	w, h := lay.boxW, lay.boxH
+	s := &scene{
 		lay:   lay,
-		heat:  newGrid(lay.width, lay.height),
-		wood:  newWood(logs, lay.width, lay.height, lay.woodSize),
+		heat:  newGrid(w, h),
+		wood:  newWood(logs, w, h, lay.woodSize),
 		air:   &wind{},
-		flow:  newFluid(lay.width, lay.height),
-		smoke: newGrid(lay.width, lay.height),
-		glow:  newGrid(lay.width, lay.height),
-		work:  newGrid(lay.width, lay.height),
-		coals: newCoals(lay.width, lay.height, lay.woodSize),
+		flow:  newFluid(w, h),
+		smoke: newGrid(w, h),
+		glow:  newGrid(w, h),
+		work:  newGrid(w, h),
+		coals: newCoals(w, h, lay.woodSize),
 		light: 1,
+	}
+	s.flow.pace = math.Sqrt(lay.scale)
+	return s
+}
+
+// inherit は、前の焚き火の炎と煙を、大きさを合わせて引き継ぐ。
+// 画面の大きさが変わっても、火が消えずに燃え続けるように見せる。
+func (s *scene) inherit(old *scene) {
+	copyScaled(s.heat, old.heat)
+	copyScaled(s.smoke, old.smoke)
+	s.air = old.air
+}
+
+// copyScaled は、src を引き伸ばすか縮めて、dst に写す。
+func copyScaled(dst, src [][]float64) {
+	kx := float64(len(src[0])) / float64(len(dst[0]))
+	ky := float64(len(src)) / float64(len(dst))
+	for y := range dst {
+		for x := range dst[y] {
+			dst[y][x] = sample(src, float64(x)*kx, float64(y)*ky)
+		}
 	}
 }
 
 // setWood は、火をつけたまま薪を組み替える。
 func (s *scene) setWood(logs []log) {
-	s.wood = newWood(logs, s.lay.width, s.lay.height, s.lay.woodSize)
+	s.wood = newWood(logs, s.lay.boxW, s.lay.boxH, s.lay.woodSize)
 }
 
 // update は、焚き火を1コマ進める。level は炎の大きさ（0〜1）。
@@ -50,8 +74,8 @@ func (s *scene) update(level float64) {
 	drift(s.smoke, s.heat, s.flow)
 	spreadLight(s.glow, s.work, s.heat)
 	smolder(s.coals, level)
-	s.sparks = emit(s.sparks, s.lay.width, s.lay.height, s.lay.woodSize, level)
-	s.sparks = fly(s.sparks, s.lay.width, s.flow)
+	s.sparks = emit(s.sparks, s.lay.boxW, s.lay.boxH, s.lay.woodSize, level, s.flow.pace)
+	s.sparks = fly(s.sparks, s.lay.boxW, s.flow)
 
 	// 炎がいつもより強ければ明るく、弱ければ暗く照らす
 	total := 0.0
@@ -72,11 +96,24 @@ const faint = 85
 // transparent なら、炎や薪のないところを塗らずに残す。
 func (s *scene) paint(redness float64, transparent bool) [][]rgb {
 	canvas := make([][]rgb, s.lay.height)
-
-	// 薪と、その手前の炎。さらに煙と光のにじみを重ねる
 	for y := range canvas {
 		canvas[y] = make([]rgb, s.lay.width)
-		for x := range canvas[y] {
+		if transparent {
+			for x := range canvas[y] {
+				canvas[y][x] = unpainted
+			}
+		}
+	}
+
+	// box は、絵のうち炎を計算している範囲。書き換えると canvas も変わる
+	box := make([][]rgb, s.lay.boxH)
+	for y := range box {
+		box[y] = canvas[s.lay.boxY+y][s.lay.boxX : s.lay.boxX+s.lay.boxW]
+	}
+
+	// 薪と、その手前の炎。さらに煙と光のにじみを重ねる
+	for y := range box {
+		for x := range box[y] {
 			fire := redden(colorOf(s.heat[y][x]), redness)
 			c := s.wood[y][x].cover(fire, s.light, s.ember(x, y))
 			switch {
@@ -85,25 +122,25 @@ func (s *scene) paint(redness float64, transparent bool) [][]rgb {
 			case !s.wood[y][x].covered && fire.r < faint:
 				c = unpainted
 			}
-			canvas[y][x] = c
+			box[y][x] = c
 		}
 	}
 
 	if s.sky != nil {
-		s.sky.paintBehind(canvas, s.wood, transparent)
+		s.sky.paintBehind(canvas, s.covered, transparent)
 		s.sky.drawMeteor(canvas)
 	}
 
 	// 熾火と灰。炎が明るいところでは、炎を少し透かす
 	for i := range s.coals {
 		c := &s.coals[i]
-		fire := canvas[c.y][c.x]
+		fire := box[c.y][c.x]
 		if fire == unpainted {
 			fire = rgb{}
 		}
 		// 青を減らして透かし、白い炎の中でも灰色に濁らないようにする
 		through := rgb{fire.r * 0.75, fire.g * 0.5, fire.b * 0.15}
-		canvas[c.y][c.x] = mix(through, 1, redden(c.color(s.light), redness), 0.8)
+		box[c.y][c.x] = mix(through, 1, redden(c.color(s.light), redness), 0.8)
 	}
 
 	// 火の粉。軌跡は古いほど暗い
@@ -111,11 +148,17 @@ func (s *scene) paint(redness float64, transparent bool) [][]rgb {
 		p := &s.sparks[i]
 		b := p.brightness()
 		for j := len(p.trail) - 1; j >= 0; j-- {
-			s.dot(canvas, p.trail[j].x, p.trail[j].y, b*(0.3-0.08*float64(j)))
+			dot(box, p.trail[j].x, p.trail[j].y, b*(0.3-0.08*float64(j)))
 		}
-		s.dot(canvas, p.x, p.y, 0.15+0.55*b)
+		dot(box, p.x, p.y, 0.15+0.55*b)
 	}
 	return canvas
+}
+
+// covered は、絵の (x, y) に薪があれば true を返す。
+func (s *scene) covered(x, y int) bool {
+	x, y = x-s.lay.boxX, y-s.lay.boxY
+	return y >= 0 && x >= 0 && x < s.lay.boxW && s.wood[y][x].covered
 }
 
 // ember は、薪の割れ目の中の熾火の強さ（0〜1）。場所ごとにずれて、ゆっくり明滅する。
@@ -126,7 +169,7 @@ func (s *scene) ember(x, y int) float64 {
 
 // haze は、c の上に、煙と光のにじみを重ねる。
 func (s *scene) haze(c rgb, x, y int, redness float64) rgb {
-	edge := fade(x, y, s.lay.width)
+	edge := fade(x, y, s.lay.boxW)
 	glow := s.glow[y][x]
 
 	// 煙は炎に照らされたところほど明るい。明るい炎の上では見えない
@@ -144,9 +187,9 @@ func (s *scene) marks() map[[2]int]glyph {
 }
 
 // dot は、(x, y) に熱 heat の光る点を重ねる。もとの色のほうが明るければ、そのまま残す。
-func (s *scene) dot(canvas [][]rgb, x, y, heat float64) {
+func dot(canvas [][]rgb, x, y, heat float64) {
 	ix, iy := int(x), int(y)
-	if x < 0 || y < 0 || ix >= s.lay.width || iy >= s.lay.height {
+	if x < 0 || y < 0 || iy >= len(canvas) || ix >= len(canvas[iy]) {
 		return
 	}
 	c, old := colorOf(heat), canvas[iy][ix]

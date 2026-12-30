@@ -20,6 +20,11 @@ type session struct {
 	usage  *memory
 	sound  *sound
 	prompt prompt
+	screen painter
+
+	cols, rows int       // 画面の大きさ（文字）
+	resizing   [2]int    // 変わりつつある新しい大きさ
+	resizedAt  time.Time // その大きさになった時刻
 
 	watching bool      // 鑑賞モードなら true。タイマーは止まっている
 	question *question // 答えを待っている質問。なければ nil
@@ -45,9 +50,25 @@ func (s *session) mode() mode {
 
 // relight は、いまのモードの大きさで火をつけ直す。
 func (s *session) relight() {
-	s.fire = newScene(layoutOf(s.mode()), woodStyles[s.wood])
+	s.fire = newScene(layoutOf(s.mode(), s.cols, s.rows), woodStyles[s.wood])
 	s.raiseSky()
 	s.cleared = true // 前のモードの表示が残らないようにする
+}
+
+// resize は、画面の大きさが変わっていたら、それに合わせて作り直す。
+// ウィンドウの端を引っぱっている途中に何度も作り直さないよう、落ち着くまで少し待つ。
+func (s *session) resize(cols, rows int, now time.Time) {
+	size := [2]int{cols, rows}
+	if size != s.resizing {
+		s.resizing, s.resizedAt = size, now
+	}
+	if size == [2]int{s.cols, s.rows} || now.Sub(s.resizedAt) < 150*time.Millisecond {
+		return
+	}
+	s.cols, s.rows = cols, rows
+	old := s.fire
+	s.relight()
+	s.fire.inherit(old)
 }
 
 // raiseSky は、鑑賞モードなら星空を出す。
@@ -345,29 +366,42 @@ func (s *session) setTransparent(arg string) (string, error) {
 }
 
 // render は、画面全体を1フレーム分の文字列にする。
+// 前後の「?2026」は、対応するターミナルで、描き終わるまで表示を待ってもらう合図。
 func (s *session) render(now time.Time) string {
+	return "\x1b[?2026h" + s.frame(now) + "\x1b[?2026l"
+}
+
+func (s *session) frame(now time.Time) string {
 	lay := s.fire.lay
 	out, bg := "", background(s.transparent)
 	if s.cleared {
 		out = bg + "\x1b[2J"
 		s.cleared = false
+		s.screen.forget()
+	}
+	if s.cols < minCols || s.rows < minRows {
+		message := fmt.Sprintf("%d×%d 以上に広げてください", minCols, minRows)
+		return out + bg + "\x1b[1;1H\x1b[38;2;255;200;130m" + shorten(message, max(s.cols, 1))
 	}
 	canvas := s.fire.paint(s.usage.redness(), s.transparent)
-	out += render(canvas, s.fire.marks(), lay.row, lay.col)
+	out += s.screen.render(canvas, s.fire.marks(), lay.row, lay.col)
 	if !s.watching {
-		out += renderTimer(s.timer, now, bg)
+		out += lay.renderTimer(s.timer, now, bg)
 	}
 
 	// 入力欄や結果があるときは、一番下の行をゆずる
 	if text, color, ok := s.prompt.line(now); ok {
-		return out + bottomLine(text, color, bg)
+		if s.prompt.open {
+			text = tail(text, lay.cols) // 打っているところが見えるようにする
+		}
+		return out + lay.bottomLine(text, color, bg)
 	}
 	if s.mode() != rest { // 休憩中は、この行に残り時間が出ている
 		apps := s.apps
 		if !s.showApps {
 			apps = nil
 		}
-		out += renderStatus(s.usage, apps, bg)
+		out += lay.renderStatus(s.usage, apps, bg)
 	}
 	return out
 }

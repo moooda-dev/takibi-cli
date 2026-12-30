@@ -7,7 +7,7 @@ import (
 )
 
 func newTestSession(now time.Time) *session {
-	s := &session{timer: newPomodoro(now, focusTime, breakTime), usage: newMemory(), wood: "tipi", showApps: true, stars: true}
+	s := &session{timer: newPomodoro(now, focusTime, breakTime), usage: newMemory(), wood: "tipi", showApps: true, stars: true, cols: 80, rows: 24}
 	s.relight()
 	return s
 }
@@ -164,7 +164,7 @@ func TestSwitchModes(t *testing.T) {
 	now := time.Now()
 	s := newTestSession(now)
 	typeKeys(s, "p", now)
-	if s.mode() != watching || s.fire.lay != restLayout {
+	if s.mode() != watching || s.fire.lay != layoutOf(rest, 80, 24) {
 		t.Fatal("鑑賞モードにならない")
 	}
 	later := now.Add(2 * focusTime)
@@ -180,7 +180,7 @@ func TestSwitchModes(t *testing.T) {
 	if got := s.timer.clock(later); got != "30:00" {
 		t.Errorf("始まりの残り時間: %s", got)
 	}
-	if s.mode() != focus || s.timer.focusFor != 30*time.Minute || s.fire.lay != focusLayout {
+	if s.mode() != focus || s.timer.focusFor != 30*time.Minute || s.fire.lay != layoutOf(focus, 80, 24) {
 		t.Error("ポモドーロが始まらない")
 	}
 	typeKeys(s, ":focus\r45\r", now) // 長さを書かなければ質問する

@@ -39,7 +39,7 @@ func burn(heat [][]float64, f flame, air *wind, flow *fluid) {
 	ruffle(heat, air, flow)
 	flow.step(heat, air.push)
 	flow.carry(heat)
-	cool(heat, f, air)
+	cool(heat, f, air, flow.pace)
 }
 
 // ignite は、一番下の数段に熱を置く。ここが火元。
@@ -63,10 +63,11 @@ func ignite(heat [][]float64, f flame, air *wind) {
 
 // ruffle は、炎のところに細かく乱れた風を足す。まっすぐ昇るだけの炎にならないようにする。
 func ruffle(heat [][]float64, air *wind, flow *fluid) {
+	fine := 0.22 / (flow.pace * flow.pace) // 大きな炎では、乱れも大きくする
 	for y := range heat {
 		for x, hot := range heat[y] {
 			if hot > 0 {
-				n := noise(float64(x)*0.22, float64(y)*0.22+air.time*0.17)
+				n := noise(float64(x)*fine, float64(y)*fine+air.time*0.17/flow.pace)
 				flow.u[y][x] += rough * (n*2 - 1)
 			}
 		}
@@ -74,7 +75,7 @@ func ruffle(heat [][]float64, air *wind, flow *fluid) {
 }
 
 // cool は、炎を冷ます。
-func cool(heat [][]float64, f flame, air *wind) {
+func cool(heat [][]float64, f flame, air *wind, pace float64) {
 	for y := range heat {
 		// 根元では裂けず、昇るほど裂けやすい
 		climb := min(float64(len(heat)-1-y)/(f.width*1.5), 1)
@@ -82,9 +83,9 @@ func cool(heat [][]float64, f flame, air *wind) {
 		for x := range heat[y] {
 			// 冷たいむらのところは、さらに冷ます。むらは炎と一緒に昇るので、
 			// 同じところが冷え続けて裂け目になり、やがて先端がちぎれる
-			cold := noise(float64(x)/f.width*1.8, (float64(y)+air.time*0.84)/f.width*0.9)
+			cold := noise(float64(x)/f.width*1.8, (float64(y)+air.time*0.84*pace)/f.width*0.9)
 			loss := f.cooling*air.loss + tear*max(cold-0.55, 0)*climb
-			heat[y][x] = max(heat[y][x]-loss, 0)
+			heat[y][x] = max(heat[y][x]-loss/pace, 0)
 		}
 	}
 }
