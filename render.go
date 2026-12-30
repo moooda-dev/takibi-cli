@@ -48,13 +48,13 @@ func redden(c rgb, amount float64) rgb {
 	return rgb{c.r, c.g * (1 - 0.4*amount), c.b * (1 - 0.5*amount)}
 }
 
-// render は、グリッドを1フレーム分の文字列にする。
+// render は、炎と薪を重ねて1フレーム分の文字列にする。
 //
 // redness は炎を赤く寄せる強さ（0〜1）。row, col は描き始める左上の位置（文字、1始まり）。
 //
 // ▀ は「上半分だけ塗られた文字」。文字色が上半分、背景色が下半分の色になるので、
 // 1文字で縦2ピクセルを描ける。そのため y は2つずつ進む。
-func render(heat [][]float64, redness float64, row, col int) string {
+func render(heat [][]float64, wood [][]woodPixel, redness float64, row, col int) string {
 	var sb strings.Builder // 文字列を少しずつ組み立てる道具
 
 	for y := 0; y+1 < len(heat); y += 2 {
@@ -62,8 +62,8 @@ func render(heat [][]float64, redness float64, row, col int) string {
 		fmt.Fprintf(&sb, "\x1b[%d;%dH", row+y/2, col)
 
 		for x := range heat[y] {
-			top := redden(colorOf(heat[y][x]), redness)
-			bottom := redden(colorOf(heat[y+1][x]), redness)
+			top := wood[y][x].cover(redden(colorOf(heat[y][x]), redness))
+			bottom := wood[y+1][x].cover(redden(colorOf(heat[y+1][x]), redness))
 
 			// 38;2;R;G;B が文字色、48;2;R;G;B が背景色
 			fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[48;2;%.0f;%.0f;%.0fm▀",
