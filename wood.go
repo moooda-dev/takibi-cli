@@ -100,8 +100,9 @@ func distance(px, py, x1, y1, x2, y2 float64) float64 {
 	return math.Hypot(px-(x1+t*dx), py-(y1+t*dy))
 }
 
-// flameOpacity は、薪の手前にある炎の濃さ（0〜1）。小さいほど、炎を透かして奥の薪が見える。
-const flameOpacity = 0.72
+// flameOverWood は、薪の手前にある炎の濃さを色ごとに決める（0〜1）。小さいほど奥の薪が見える。
+// 赤を多めに残し、透けたところが灰色にならず暖かい色になるようにする。
+var flameOverWood = rgb{0.92, 0.72, 0.45}
 
 // bark は、炎に照らされた木肌の色。
 var bark = rgb{92, 50, 26}
@@ -114,7 +115,8 @@ func (p woodPixel) cover(fire rgb) rgb {
 	visible := 1 - clamp01(fire.r/200)
 	// ふちを少し暗くして、重なった薪どうしを見分けやすくする
 	shade := p.tone * (1 - 0.45*p.edge*p.edge)
-	return mix(bark, shade*visible, fire, flameOpacity)
+	seen := rgb{fire.r * flameOverWood.r, fire.g * flameOverWood.g, fire.b * flameOverWood.b}
+	return mix(bark, shade*visible, seen, 1)
 }
 
 // mix は、2つの色をそれぞれの強さで足し合わせる。
