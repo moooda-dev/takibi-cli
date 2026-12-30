@@ -37,6 +37,7 @@ func main() {
 	usageCh := watchMemory(ctx)
 	lay := layoutOf(timer.mode)
 	heat := newGrid(lay.width, lay.height)
+	air := newWind(lay.height)
 	wood := newWood(logs, lay.width, lay.height, lay.woodSize)
 
 	// ticker は、一定間隔で合図をくれる時計
@@ -44,12 +45,13 @@ func main() {
 	defer ticker.Stop()
 
 	// 「終わって」の印が付くまで繰り返す
-	for frame := 0; ctx.Err() == nil; frame++ {
+	for ctx.Err() == nil {
 		now := time.Now()
 		if timer.update(now) {
 			// モードが変わったら画面を消し、新しい大きさで火をつけ直す
 			lay = layoutOf(timer.mode)
 			heat = newGrid(lay.width, lay.height)
+			air = newWind(lay.height)
 			wood = newWood(logs, lay.width, lay.height, lay.woodSize)
 			fmt.Print("\x1b[48;2;0;0;0m\x1b[2J")
 		}
@@ -62,7 +64,7 @@ func main() {
 		}
 		usage.update()
 
-		step(heat, lay.flameAt(usage.level()), frame)
+		step(heat, lay.flameAt(usage.level()), air)
 		out := render(heat, wood, usage.redness(), lay.row, lay.col) + renderTimer(timer, now)
 		if timer.mode == focus {
 			out += renderStatus(usage)
