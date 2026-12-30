@@ -6,6 +6,7 @@ type scene struct {
 	heat   [][]float64
 	wood   [][]woodPixel
 	air    *wind
+	flow   *fluid
 	coals  []coal
 	sparks []spark
 
@@ -19,7 +20,8 @@ func newScene(lay layout, logs []log) *scene {
 		lay:   lay,
 		heat:  newGrid(lay.width, lay.height),
 		wood:  newWood(logs, lay.width, lay.height, lay.woodSize),
-		air:   newWind(lay.height),
+		air:   &wind{},
+		flow:  newFluid(lay.width, lay.height),
 		coals: newCoals(lay.width, lay.height, lay.woodSize),
 		light: 1,
 	}
@@ -27,10 +29,10 @@ func newScene(lay layout, logs []log) *scene {
 
 // update は、焚き火を1コマ進める。level は炎の大きさ（0〜1）。
 func (s *scene) update(level float64) {
-	step(s.heat, s.lay.flameAt(level), s.air)
+	burn(s.heat, s.lay.flameAt(level), s.air, s.flow)
 	smolder(s.coals, level)
 	s.sparks = emit(s.sparks, s.lay.width, s.lay.height, s.lay.woodSize, level)
-	s.sparks = fly(s.sparks, s.lay.width, s.air)
+	s.sparks = fly(s.sparks, s.lay.width, s.flow)
 
 	// 炎がいつもより強ければ明るく、弱ければ暗く照らす
 	total := 0.0
