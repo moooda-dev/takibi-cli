@@ -15,11 +15,19 @@ const fps = 24 // 1秒あたりのコマ数
 
 func main() {
 	style := flag.String("wood", "tipi", "薪の組み方（tipi: 円錐形、yagura: 井桁）")
+	soundPath := flag.String("sound", "", "焚き火の音の mp3（省略すると ~/.config/takibi/fire.mp3）")
+	volume := flag.Int("volume", 100, "音量（0〜100、0 で無音）")
 	flag.Parse()
 	logs, err := findWood(*style)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
+	}
+
+	fireSound, err := openSound(*soundPath, clamp01(float64(*volume)/100))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "音を流せません:", err)
+		os.Exit(1)
 	}
 
 	// Ctrl+C を受けても即死せず、ctx に「終わって」の印が付くようにする。
@@ -61,6 +69,7 @@ func main() {
 		usage.update()
 
 		fire.update(usage.level())
+		fireSound.update(timer.mode, usage.level())
 		out := render(fire.paint(usage.redness()), lay.row, lay.col) + renderTimer(timer, now)
 		if timer.mode == focus {
 			out += renderStatus(usage)
