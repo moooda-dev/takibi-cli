@@ -22,6 +22,7 @@ func main() {
 	soundPath := flag.String("sound", "", "焚き火の音の mp3（省略すると ~/.config/takibi/fire.mp3）")
 	volume := flag.Int("volume", 100, "音量（0〜100、0 で無音）")
 	transparent := flag.Bool("transparent", false, "背景を塗らず、ターミナルの透過や壁紙を見せる")
+	stars := flag.Bool("stars", true, "鑑賞モードで星空を出す（消すときは -stars=false）")
 	flag.Parse()
 
 	// 時間を指定していたら、ポモドーロを始めたいとみなす
@@ -72,6 +73,7 @@ func main() {
 		watching:  true,
 
 		transparent: *transparent,
+		stars:       *stars,
 	}
 	s.relight()
 	if *modeName == "pomodoro" {
