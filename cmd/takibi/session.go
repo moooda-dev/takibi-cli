@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	keyHint  = ": コマンド入力   p 鑑賞/ポモドーロ   w 薪の切り替え   s 音   t 透過   q 終了"
-	helpText = "watch  pomodoro  focus  break  skip  firewood  sound  volume  transparent  quit"
+	keyHint  = ": コマンド   p 鑑賞/ポモドーロ   w 薪   n 星空   s 音   t 透過   q 終了"
+	helpText = "watch pomodoro focus break skip firewood stars sound volume transparent quit"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -32,6 +32,7 @@ type session struct {
 	quit      bool
 
 	transparent bool // 背景を塗らないなら true
+	stars       bool // 鑑賞モードで星空を出すなら true
 }
 
 // mode は、いまのモードを返す。
@@ -45,10 +46,38 @@ func (s *session) mode() mode {
 // relight は、いまのモードの大きさで火をつけ直す。
 func (s *session) relight() {
 	s.fire = newScene(layoutOf(s.mode()), woodStyles[s.wood])
-	if s.watching {
+	s.raiseSky()
+	s.cleared = true // 前のモードの表示が残らないようにする
+}
+
+// raiseSky は、鑑賞モードなら星空を出す。
+func (s *session) raiseSky() {
+	s.fire.sky = nil
+	if s.watching && s.stars {
 		s.fire.sky = newSky(s.fire.lay.width, s.fire.lay.height)
 	}
-	s.cleared = true // 前のモードの表示が残らないようにする
+}
+
+// setStars は、星空を出すかどうかを変える。arg が空なら、いまと逆にする。
+func (s *session) setStars(arg string) (string, error) {
+	switch arg {
+	case "":
+		s.stars = !s.stars
+	case "on":
+		s.stars = true
+	case "off":
+		s.stars = false
+	default:
+		return "", errors.New("stars on か stars off と入力してください")
+	}
+	s.raiseSky()
+	switch {
+	case !s.stars:
+		return "星空を消しました", nil
+	case !s.watching:
+		return "鑑賞モードで星空を出します", nil
+	}
+	return "星空を出しました", nil
 }
 
 // update は、1コマ進める。
@@ -107,6 +136,8 @@ func (s *session) press(key byte, now time.Time) {
 		s.setWood(nextWood(s.wood))
 	case 's':
 		s.enter("sound", now)
+	case 'n':
+		s.enter("stars", now)
 	case 't':
 		s.enter("transparent", now)
 	case 'm':
@@ -183,6 +214,8 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		return s.setSound(arg)
 	case "volume", "v":
 		return s.setVolume(arg)
+	case "stars", "star", "sky":
+		return s.setStars(arg)
 	case "transparent", "t":
 		return s.setTransparent(arg)
 	case "memory", "m":
@@ -320,7 +353,7 @@ func (s *session) render(now time.Time) string {
 		s.cleared = false
 	}
 	canvas := s.fire.paint(s.usage.redness(), s.transparent)
-	out += render(canvas, s.fire.marks(canvas), lay.row, lay.col)
+	out += render(canvas, s.fire.marks(), lay.row, lay.col)
 	if !s.watching {
 		out += renderTimer(s.timer, now, bg)
 	}

@@ -7,7 +7,7 @@ import (
 )
 
 func newTestSession(now time.Time) *session {
-	s := &session{timer: newPomodoro(now, focusTime, breakTime), usage: newMemory(), wood: "tipi", showApps: true}
+	s := &session{timer: newPomodoro(now, focusTime, breakTime), usage: newMemory(), wood: "tipi", showApps: true, stars: true}
 	s.relight()
 	return s
 }
@@ -55,7 +55,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"focus abc", "break -1", "firewood log", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"focus abc", "break -1", "firewood log", "stars x", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {

@@ -90,6 +90,7 @@ func (s *scene) paint(redness float64, transparent bool) [][]rgb {
 	}
 
 	if s.sky != nil {
+		s.sky.paintBehind(canvas, s.wood, transparent)
 		s.sky.drawMeteor(canvas)
 	}
 
@@ -134,12 +135,12 @@ func (s *scene) haze(c rgb, x, y int, redness float64) rgb {
 	return mix(c, 1, redden(glowColor, redness), glow*glowPower*edge)
 }
 
-// marks は、絵の上に置く星を返す。canvas は paint が描いた絵。
-func (s *scene) marks(canvas [][]rgb) map[[2]int]glyph {
+// marks は、絵の上に置く星を返す。paint のあとに呼ぶ。
+func (s *scene) marks() map[[2]int]glyph {
 	if s.sky == nil {
 		return nil
 	}
-	return s.sky.glyphs(canvas, s.wood)
+	return s.sky.glyphs()
 }
 
 // dot は、(x, y) に熱 heat の光る点を重ねる。もとの色のほうが明るければ、そのまま残す。
