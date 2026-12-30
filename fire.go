@@ -9,7 +9,6 @@ import (
 const (
 	edgeCool = 0.010 // 中心から離れるほど余分に失う熱。大きいほど先が細い炎
 	linger   = 0.25  // 前のコマの熱を残す割合（0〜1）。大きいほどなめらかで、ゆっくり昇る
-	sway     = 0.35  // 横揺れの強さ
 	flicker  = 0.5   // 火元の明滅の強さ（0〜1）
 )
 
@@ -34,8 +33,9 @@ func newGrid(w, h int) [][]float64 {
 
 // step は、炎を1フレーム進める。
 // スライスを渡しているので、ここで書き換えた中身は呼び出し元にも反映される。
-func step(heat [][]float64, f flame, frame int) {
-	rise(heat, f, frame)
+func step(heat [][]float64, f flame, air *wind) {
+	air.blow()
+	rise(heat, f, air)
 	ignite(heat, f)
 }
 
@@ -57,21 +57,18 @@ func ignite(heat [][]float64, f flame) {
 //
 // 各マスは「1つ下の段」から熱をもらう。上の段から順に処理すると、
 // もらう相手（下の段）はまだ書き換わっていないので、グリッドは1枚で足りる。
-func rise(heat [][]float64, f flame, frame int) {
+func rise(heat [][]float64, f flame, air *wind) {
 	h, w := len(heat), len(heat[0])
 	center := float64(w-1) / 2
 
 	for y := 0; y < h-1; y++ {
 		below := heat[y+1]
 
-		// 段ごと・時間ごとにゆっくり変わる横風。周期の違う波を足して不規則にする。
-		t := float64(frame)
-		fy := float64(y)
-		wind := sway * (math.Sin(fy*0.15+t*0.37) + math.Sin(fy*0.07+t*0.19))
+		side := air.at(y) // この段に吹く横風
 
 		for x := 0; x < w; x++ {
 			// 風と乱れのぶんだけずれた、下の段の位置
-			from := x + int(math.Round(wind+rand.Float64()*2-1))
+			from := x + int(math.Round(side+rand.Float64()*2-1))
 
 			// 3マスの平均をとって、なめらかにする
 			sum := at(below, from-1) + 4*at(below, from) + at(below, from+1)
@@ -82,7 +79,7 @@ func rise(heat [][]float64, f flame, frame int) {
 
 			// 冷ます。中心から遠いほど早く冷める
 			distance := math.Abs(float64(x)-center) / f.width
-			value -= (f.cooling + edgeCool*distance) * 2 * rand.Float64()
+			value -= (f.cooling + edgeCool*distance) * air.loss * 2 * rand.Float64()
 
 			heat[y][x] = max(value, 0)
 		}
