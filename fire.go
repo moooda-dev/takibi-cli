@@ -7,13 +7,17 @@ import (
 
 // 炎の見た目を決めるつまみ。まずはここの数字を変えて遊ぶ。
 const (
-	flameWidth = 8.0   // 火元の幅（中心から端まで、ピクセル単位）。大きいほど太い炎
-	cooling    = 0.009 // 1コマごとに失う熱。大きいほど低い炎
-	edgeCool   = 0.010 // 中心から離れるほど余分に失う熱。大きいほど先が細い炎
-	linger     = 0.25  // 前のコマの熱を残す割合（0〜1）。大きいほどなめらかで、ゆっくり昇る
-	sway       = 0.35  // 横揺れの強さ
-	flicker    = 0.5   // 火元の明滅の強さ（0〜1）
+	edgeCool = 0.010 // 中心から離れるほど余分に失う熱。大きいほど先が細い炎
+	linger   = 0.25  // 前のコマの熱を残す割合（0〜1）。大きいほどなめらかで、ゆっくり昇る
+	sway     = 0.35  // 横揺れの強さ
+	flicker  = 0.5   // 火元の明滅の強さ（0〜1）
 )
+
+// flame は、炎の大きさを決めるつまみ。値は main.go にある。
+type flame struct {
+	width   float64 // 火元の幅（中心から端まで、ピクセル単位）。大きいほど太い炎
+	cooling float64 // 1コマごとに失う熱。大きいほど低い炎
+}
 
 // newGrid は、高さ h・幅 w の熱量グリッドを作る。中身は全部 0（冷たい）。
 //
@@ -30,19 +34,19 @@ func newGrid(w, h int) [][]float64 {
 
 // step は、炎を1フレーム進める。
 // スライスを渡しているので、ここで書き換えた中身は呼び出し元にも反映される。
-func step(heat [][]float64, frame int) {
-	rise(heat, frame)
-	ignite(heat)
+func step(heat [][]float64, f flame, frame int) {
+	rise(heat, f, frame)
+	ignite(heat, f)
 }
 
 // ignite は、一番下の段にランダムな熱を置く。ここが火元。
-func ignite(heat [][]float64) {
+func ignite(heat [][]float64, f flame) {
 	bottom := heat[len(heat)-1]
 	center := float64(len(bottom)-1) / 2
 
 	for x := range bottom {
 		// 中心で 1、離れるほど 0 に近づく山の形
-		d := (float64(x) - center) / flameWidth
+		d := (float64(x) - center) / f.width
 		mountain := math.Exp(-d * d)
 
 		bottom[x] = mountain * (1 - flicker*rand.Float64())
@@ -53,7 +57,7 @@ func ignite(heat [][]float64) {
 //
 // 各マスは「1つ下の段」から熱をもらう。上の段から順に処理すると、
 // もらう相手（下の段）はまだ書き換わっていないので、グリッドは1枚で足りる。
-func rise(heat [][]float64, frame int) {
+func rise(heat [][]float64, f flame, frame int) {
 	h, w := len(heat), len(heat[0])
 	center := float64(w-1) / 2
 
@@ -77,8 +81,8 @@ func rise(heat [][]float64, frame int) {
 			value = value*(1-linger) + heat[y][x]*linger
 
 			// 冷ます。中心から遠いほど早く冷める
-			distance := math.Abs(float64(x)-center) / flameWidth
-			value -= (cooling + edgeCool*distance) * 2 * rand.Float64()
+			distance := math.Abs(float64(x)-center) / f.width
+			value -= (f.cooling + edgeCool*distance) * 2 * rand.Float64()
 
 			heat[y][x] = max(value, 0)
 		}

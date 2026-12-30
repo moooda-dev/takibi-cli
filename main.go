@@ -28,6 +28,7 @@ func main() {
 	defer fmt.Print("\x1b[0m\x1b[?25h\x1b[?1049l")
 
 	heat := newGrid(width, height)
+	fire := flame{width: 8, cooling: 0.009}
 
 	// ticker は、一定間隔で合図をくれる時計
 	ticker := time.NewTicker(time.Second / fps)
@@ -35,8 +36,8 @@ func main() {
 
 	// 「終わって」の印が付くまで繰り返す
 	for frame := 0; ctx.Err() == nil; frame++ {
-		step(heat, frame)
-		fmt.Print(render(heat))
+		step(heat, fire, frame)
+		fmt.Print(render(heat, 1, 1))
 		<-ticker.C // 次の合図まで待つ
 	}
 }
