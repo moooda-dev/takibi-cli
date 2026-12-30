@@ -1,4 +1,4 @@
-// takibi はターミナルで焚き火を燃やすポモドーロタイマー。Ctrl+C で終了。
+// takibi はターミナルで焚き火を燃やすポモドーロタイマー。炎の大きさはメモリ使用率で決まる。Ctrl+C で終了。
 package main
 
 import (
@@ -24,6 +24,8 @@ func main() {
 	defer fmt.Print("\x1b[0m\x1b[?25h\x1b[?1049l")
 
 	timer := newPomodoro(time.Now())
+	usage := newMemory()
+	usageCh := watchMemory(ctx)
 	lay := layoutOf(timer.mode)
 	heat := newGrid(lay.width, lay.height)
 
@@ -41,7 +43,15 @@ func main() {
 			fmt.Print("\x1b[48;2;0;0;0m\x1b[2J")
 		}
 
-		step(heat, lay.flame, frame)
+		// 新しい使用率が届いていれば受け取る。default があるので、なければ待たずに進む
+		select {
+		case u := <-usageCh:
+			usage.set(u)
+		default:
+		}
+		usage.update()
+
+		step(heat, lay.flameAt(usage.level()), frame)
 		fmt.Print(render(heat, lay.row, lay.col) + renderTimer(timer, now))
 		<-ticker.C // 次の合図まで待つ
 	}

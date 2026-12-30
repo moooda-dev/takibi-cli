@@ -13,19 +13,29 @@ const screenCols = 80
 type layout struct {
 	width, height int   // グリッドの大きさ（ピクセル）。縦は1文字で2ピクセル
 	row, col      int   // 左上の位置（文字、1始まり）
-	flame         flame // 炎の形
+	small, big    flame // メモリ使用率が低いとき・高いときの炎
 }
 
 // 集中中：タイマーが主役。焚き火はその下に小さく置く。
 var focusLayout = layout{
 	width: 30, height: 26, row: 10, col: 26,
-	flame: flame{width: 4.5, cooling: 0.018},
+	small: flame{width: 3, cooling: 0.030},
+	big:   flame{width: 6, cooling: 0.010},
 }
 
 // 休憩中：焚き火を画面いっぱいに広げる。
 var restLayout = layout{
 	width: 80, height: 46, row: 1, col: 1,
-	flame: flame{width: 11, cooling: 0.009},
+	small: flame{width: 6, cooling: 0.018},
+	big:   flame{width: 13, cooling: 0.005},
+}
+
+// flameAt は、small と big の間の炎を作る。level は 0（small）〜 1（big）。
+func (l layout) flameAt(level float64) flame {
+	return flame{
+		width:   l.small.width + (l.big.width-l.small.width)*level,
+		cooling: l.small.cooling + (l.big.cooling-l.small.cooling)*level,
+	}
 }
 
 func layoutOf(m mode) layout {
