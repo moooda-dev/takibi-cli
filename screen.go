@@ -21,16 +21,16 @@ type layout struct {
 var focusLayout = layout{
 	width: 44, height: 26, row: 10, col: 19,
 	woodSize: 8,
-	small:    flame{width: 3.2, cooling: 0.066},
-	big:      flame{width: 5.2, cooling: 0.027},
+	small:    flame{width: 3.2, cooling: 0.046},
+	big:      flame{width: 5.2, cooling: 0.019},
 }
 
 // 休憩中：焚き火を画面いっぱいに広げる。
 var restLayout = layout{
 	width: 80, height: 46, row: 1, col: 1,
-	woodSize: 15,
-	small:    flame{width: 5.8, cooling: 0.038},
-	big:      flame{width: 10.5, cooling: 0.014},
+	woodSize: 17,
+	small:    flame{width: 5.8, cooling: 0.027},
+	big:      flame{width: 10.5, cooling: 0.010},
 }
 
 // flameAt は、small と big の間の炎を作る。level は 0（small）〜 1（big）。

@@ -29,11 +29,24 @@ func TestWoodFits(t *testing.T) {
 func TestFlameCoversWood(t *testing.T) {
 	p := woodPixel{covered: true, tone: 1}
 	fire := colorOf(0.6)
-	if got := p.cover(fire, 1); got.r < fire.r*0.7 || got.g < fire.g*0.7 {
+	if got := p.cover(fire, 1, 0); got.r < fire.r*0.7 || got.g < fire.g*0.7 {
 		t.Errorf("炎が薪に隠れている: got %v, 炎 %v", got, fire)
 	}
-	if got := p.cover(rgb{}, 1); got != bark {
+	if got := p.cover(rgb{}, 1, 0); got != bark {
 		t.Errorf("炎のないところで薪が見えない: %v", got)
+	}
+}
+
+// 焦げると暗くなり、割れ目は熾火が強いほど赤く光ること。
+func TestWoodCharAndCrack(t *testing.T) {
+	plain := woodPixel{covered: true, tone: 1}
+	burnt := woodPixel{covered: true, tone: 1, char: 1}
+	if p, b := plain.cover(rgb{}, 1, 0), burnt.cover(rgb{}, 1, 0); b.r >= p.r {
+		t.Errorf("焦げが木肌より明るい: 焦げ=%v 木肌=%v", b, p)
+	}
+	burnt.crack = 1
+	if dim, hot := burnt.cover(rgb{}, 1, 0.1), burnt.cover(rgb{}, 1, 1); hot.r <= dim.r {
+		t.Errorf("割れ目が光らない: 弱=%v 強=%v", dim, hot)
 	}
 }
 
