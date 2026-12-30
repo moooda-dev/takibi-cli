@@ -8,8 +8,8 @@ import (
 // 炎の見た目を決めるつまみ。まずはここの数字を変えて遊ぶ。
 const (
 	flicker = 0.35 // 火元の明滅の強さ（0〜1）
-	tear    = 0.10 // 冷たいむらが炎を裂く強さ。大きいほど舌が分かれ、先端がちぎれる
-	rough   = 0.10 // 炎のふちを乱す風の強さ
+	tear    = 0.07 // 冷たいむらが炎を裂く強さ。大きいほど舌が分かれ、先端がちぎれる
+	rough   = 0.06 // 炎のふちを乱す風の強さ
 )
 
 // flame は、炎の大きさを決めるつまみ。モードごとの値は screen.go にあり、メモリ使用率で変わる。
@@ -66,7 +66,7 @@ func ruffle(heat [][]float64, air *wind, flow *fluid) {
 	for y := range heat {
 		for x, hot := range heat[y] {
 			if hot > 0 {
-				n := noise(float64(x)*0.22, float64(y)*0.22+air.time*0.25)
+				n := noise(float64(x)*0.22, float64(y)*0.22+air.time*0.17)
 				flow.u[y][x] += rough * (n*2 - 1)
 			}
 		}
@@ -82,7 +82,7 @@ func cool(heat [][]float64, f flame, air *wind) {
 		for x := range heat[y] {
 			// 冷たいむらのところは、さらに冷ます。むらは炎と一緒に昇るので、
 			// 同じところが冷え続けて裂け目になり、やがて先端がちぎれる
-			cold := noise(float64(x)/f.width*1.8, (float64(y)+air.time*1.2)/f.width*0.9)
+			cold := noise(float64(x)/f.width*1.8, (float64(y)+air.time*0.84)/f.width*0.9)
 			loss := f.cooling*air.loss + tear*max(cold-0.55, 0)*climb
 			heat[y][x] = max(heat[y][x]-loss, 0)
 		}
