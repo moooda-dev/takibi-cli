@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -133,6 +134,31 @@ func TestStartupQuestions(t *testing.T) {
 			t.Errorf("%q: 鑑賞=%v 集中=%v 休憩=%v 入力欄=%v", c.keys, s.watching, s.timer.focusFor, s.timer.restFor, s.prompt.open)
 		}
 	}
+}
+
+// メモリ使用率は、集中中と鑑賞モードで見え、休憩中は見えないこと。m で内訳だけ消えること。
+func TestMemoryIsShown(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	s.usage.set(72)
+	s.apps = []app{{"Example", 2 << 30}}
+	check := func(when string, usage, apps bool) {
+		t.Helper()
+		out := s.render(now)
+		if strings.Contains(out, "メモリ 72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
+			t.Errorf("%s: 使用率は %v、内訳は %v のはず", when, usage, apps)
+		}
+	}
+	check("集中中", true, true)
+	s.watching = true
+	s.relight()
+	check("鑑賞モード", true, true)
+	typeKeys(s, "m", now)
+	check("鑑賞モードで m", true, false)
+	s.watching, s.showApps = false, true
+	s.timer.mode = rest
+	s.relight()
+	check("休憩中", false, false)
 }
 
 // 鑑賞中はタイマーが進まず、ポモドーロに戻すと最初から数えること。

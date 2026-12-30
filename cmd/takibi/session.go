@@ -309,10 +309,7 @@ func (s *session) render(now time.Time) string {
 	if text, color, ok := s.prompt.line(now); ok {
 		return out + bottomLine(text, color)
 	}
-	switch s.mode() {
-	case watching: // 焚き火だけを見せる
-		out += bottomLine("", "0;0;0")
-	case focus:
+	if s.mode() != rest { // 休憩中は、この行に残り時間が出ている
 		apps := s.apps
 		if !s.showApps {
 			apps = nil

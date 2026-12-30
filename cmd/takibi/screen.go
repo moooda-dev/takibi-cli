@@ -96,7 +96,7 @@ func renderTimer(p *pomodoro, now time.Time) string {
 	return sb.String()
 }
 
-// renderStatus は、一番下の行にメモリ使用率と、その内訳を描く。集中中だけ使う。
+// renderStatus は、一番下の行にメモリ使用率と、その内訳を描く。集中中と鑑賞モードで使う。
 func renderStatus(m *memory, apps []app) string {
 	text, color := "メモリ --%", "130;100;80"
 	if m.known {
