@@ -64,15 +64,15 @@ var digits = map[rune][5]string{
 }
 
 // renderTimer は、残り時間を描く。集中中は炎の上に、休憩中は一番下の行に控えめに。
-func renderTimer(p *pomodoro, now time.Time) string {
+func renderTimer(p *pomodoro, now time.Time, bg string) string {
 	clock := p.clock(now)
 	var sb strings.Builder
 
 	if p.mode == rest {
-		return bottomLine("休憩 "+clock, "130;100;80")
+		return bottomLine("休憩 "+clock, "130;100;80", bg)
 	}
 
-	fmt.Fprintf(&sb, "\x1b[4;%dH\x1b[48;2;0;0;0m\x1b[38;2;170;130;100m集中", (screenCols-4)/2+1)
+	fmt.Fprintf(&sb, "\x1b[4;%dH%s\x1b[38;2;170;130;100m集中", (screenCols-4)/2+1, bg)
 	sb.WriteString("\x1b[38;2;255;200;130m")
 
 	// 炎と同じく1文字で縦2ピクセル描くので、5段の数字が3行に収まる
@@ -97,7 +97,7 @@ func renderTimer(p *pomodoro, now time.Time) string {
 }
 
 // renderStatus は、一番下の行にメモリ使用率と、その内訳を描く。集中中と鑑賞モードで使う。
-func renderStatus(m *memory, apps []app) string {
+func renderStatus(m *memory, apps []app, bg string) string {
 	text, color := "メモリ --%", "130;100;80"
 	if m.known {
 		// 切り捨てで表示する。「90%」と出たときには必ず警告も出ている
@@ -118,16 +118,16 @@ func renderStatus(m *memory, apps []app) string {
 		separator = " / "
 	}
 
-	return bottomLine(text, color)
+	return bottomLine(text, color, bg)
 }
 
 // bottomLine は、一番下の行の中央に text を描く。
 // 前より短くなっても古い文字が残らないよう、左右を空白で埋める。
-func bottomLine(text, color string) string {
+func bottomLine(text, color, bg string) string {
 	space := max(screenCols-cells(text), 0)
 	left := space / 2
-	return fmt.Sprintf("\x1b[24;1H\x1b[48;2;0;0;0m\x1b[38;2;%sm%s%s%s",
-		color, strings.Repeat(" ", left), text, strings.Repeat(" ", space-left))
+	return fmt.Sprintf("\x1b[24;1H%s\x1b[38;2;%sm%s%s%s",
+		bg, color, strings.Repeat(" ", left), text, strings.Repeat(" ", space-left))
 }
 
 // halfBlock は、上半分・下半分を塗るかどうかに合う文字を返す。

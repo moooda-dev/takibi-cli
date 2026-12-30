@@ -48,6 +48,20 @@ func redden(c rgb, amount float64) rgb {
 	return rgb{c.r, c.g * (1 - 0.4*amount), c.b * (1 - 0.5*amount)}
 }
 
+// unpainted は「何も塗らない」という印。背景を透過にするとき、炎や薪のないところに使う。
+var unpainted = rgb{-1, -1, -1}
+
+// background は、背景の色を指定するエスケープ文字列を返す。
+//
+// ターミナルの透過や壁紙は、背景色を指定していないマスにだけ効く。
+// そのため透過のときは、黒ではなく「指定なし」（49）にする。
+func background(transparent bool) string {
+	if transparent {
+		return "\x1b[49m"
+	}
+	return "\x1b[48;2;0;0;0m"
+}
+
 // render は、絵を1フレーム分の文字列にする。row, col は描き始める左上の位置（文字、1始まり）。
 //
 // ▀ は「上半分だけ塗られた文字」。文字色が上半分、背景色が下半分の色になるので、
@@ -62,9 +76,18 @@ func render(canvas [][]rgb, row, col int) string {
 		for x := range canvas[y] {
 			top, bottom := canvas[y][x], canvas[y+1][x]
 
-			// 38;2;R;G;B が文字色、48;2;R;G;B が背景色
-			fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[48;2;%.0f;%.0f;%.0fm▀",
-				top.r, top.g, top.b, bottom.r, bottom.g, bottom.b)
+			// 38;2;R;G;B が文字色、48;2;R;G;B が背景色、49 が背景色の指定なし
+			switch {
+			case top == unpainted && bottom == unpainted:
+				sb.WriteString("\x1b[49m ")
+			case top == unpainted: // 下半分だけ塗る
+				fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[49m▄", bottom.r, bottom.g, bottom.b)
+			case bottom == unpainted: // 上半分だけ塗る
+				fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[49m▀", top.r, top.g, top.b)
+			default:
+				fmt.Fprintf(&sb, "\x1b[38;2;%.0f;%.0f;%.0fm\x1b[48;2;%.0f;%.0f;%.0fm▀",
+					top.r, top.g, top.b, bottom.r, bottom.g, bottom.b)
+			}
 		}
 	}
 	return sb.String()

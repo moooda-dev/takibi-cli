@@ -21,6 +21,7 @@ func main() {
 	style := flag.String("firewood", "tipi", "薪の組み方（tipi: 円錐形、yagura: 井桁）")
 	soundPath := flag.String("sound", "", "焚き火の音の mp3（省略すると ~/.config/takibi/fire.mp3）")
 	volume := flag.Int("volume", 100, "音量（0〜100、0 で無音）")
+	transparent := flag.Bool("transparent", false, "背景を塗らず、ターミナルの透過や壁紙を見せる")
 	flag.Parse()
 
 	// 時間を指定していたら、ポモドーロを始めたいとみなす
@@ -55,8 +56,8 @@ func main() {
 	keys, restoreKeys := watchKeys()
 	defer restoreKeys()
 
-	// 別画面に切り替え → カーソルを隠す → 背景を黒にして全体を塗る
-	fmt.Print("\x1b[?1049h\x1b[?25l\x1b[48;2;0;0;0m\x1b[2J")
+	// 別画面に切り替え → カーソルを隠す
+	fmt.Print("\x1b[?1049h\x1b[?25l")
 	// 終わるときに元へ戻す：色 → カーソル → 元の画面
 	defer fmt.Print("\x1b[0m\x1b[?25h\x1b[?1049l")
 
@@ -69,6 +70,8 @@ func main() {
 		soundPath: *soundPath,
 		showApps:  true,
 		watching:  true,
+
+		transparent: *transparent,
 	}
 	s.relight()
 	if *modeName == "pomodoro" {

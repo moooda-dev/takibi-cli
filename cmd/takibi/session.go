@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	keyHint  = ": コマンド入力   p 鑑賞/ポモドーロ   w 薪の切り替え   s 音   q 終了"
-	helpText = "watch  pomodoro  focus 50  break 10  skip  firewood  sound  volume 50  quit"
+	keyHint  = ": コマンド入力   p 鑑賞/ポモドーロ   w 薪の切り替え   s 音   t 透過   q 終了"
+	helpText = "watch  pomodoro  focus  break  skip  firewood  sound  volume  transparent  quit"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -30,6 +30,8 @@ type session struct {
 	apps      []app  // メモリを多く使っているアプリ
 	showApps  bool
 	quit      bool
+
+	transparent bool // 背景を塗らないなら true
 }
 
 // mode は、いまのモードを返す。
@@ -102,6 +104,8 @@ func (s *session) press(key byte, now time.Time) {
 		s.setWood(nextWood(s.wood))
 	case 's':
 		s.enter("sound", now)
+	case 't':
+		s.enter("transparent", now)
 	case 'm':
 		s.showApps = !s.showApps
 	case 'q':
@@ -176,6 +180,8 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		return s.setSound(arg)
 	case "volume", "v":
 		return s.setVolume(arg)
+	case "transparent", "t":
+		return s.setTransparent(arg)
 	case "memory", "m":
 		switch arg {
 		case "on":
@@ -283,29 +289,48 @@ func (s *session) setSound(arg string) (string, error) {
 	return "音をオンにしました", nil
 }
 
+// setTransparent は、背景の透過を切り替える。arg が空なら、いまと逆にする。
+func (s *session) setTransparent(arg string) (string, error) {
+	switch arg {
+	case "":
+		s.transparent = !s.transparent
+	case "on":
+		s.transparent = true
+	case "off":
+		s.transparent = false
+	default:
+		return "", errors.New("transparent on か transparent off と入力してください")
+	}
+	s.cleared = true // 前の背景が残らないようにする
+	if s.transparent {
+		return "背景を透過にしました", nil
+	}
+	return "背景を黒にしました", nil
+}
+
 // render は、画面全体を1フレーム分の文字列にする。
 func (s *session) render(now time.Time) string {
 	lay := s.fire.lay
-	out := ""
+	out, bg := "", background(s.transparent)
 	if s.cleared {
-		out = "\x1b[48;2;0;0;0m\x1b[2J"
+		out = bg + "\x1b[2J"
 		s.cleared = false
 	}
-	out += render(s.fire.paint(s.usage.redness()), lay.row, lay.col)
+	out += render(s.fire.paint(s.usage.redness(), s.transparent), lay.row, lay.col)
 	if !s.watching {
-		out += renderTimer(s.timer, now)
+		out += renderTimer(s.timer, now, bg)
 	}
 
 	// 入力欄や結果があるときは、一番下の行をゆずる
 	if text, color, ok := s.prompt.line(now); ok {
-		return out + bottomLine(text, color)
+		return out + bottomLine(text, color, bg)
 	}
 	if s.mode() != rest { // 休憩中は、この行に残り時間が出ている
 		apps := s.apps
 		if !s.showApps {
 			apps = nil
 		}
-		out += renderStatus(s.usage, apps)
+		out += renderStatus(s.usage, apps, bg)
 	}
 	return out
 }
