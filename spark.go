@@ -45,19 +45,17 @@ func emit(sparks []spark, w, h int, size, level float64) []spark {
 }
 
 // fly は、火の粉を1コマ進め、燃え尽きたものと画面の外に出たものを取り除く。
-func fly(sparks []spark, w int, air *wind) []spark {
+func fly(sparks []spark, w int, flow *fluid) []spark {
 	alive := sparks[:0] // 同じスライスを使い回し、残すものだけ前から詰める
 	for _, s := range sparks {
 		copy(s.trail[1:], s.trail[:])
 		s.trail[0] = point{s.x, s.y}
 
 		s.vx += (rand.Float64()*2 - 1) * 0.09 // 軽いのでふらつく
-		if y := int(s.y); y >= 0 && y < len(air.column) {
-			s.vx += air.at(y) * 0.08
-		}
 		s.vx *= 0.93
-		s.x += s.vx
-		s.y -= s.vy
+		// 飛び出した勢いに、空気の流れを足して進む
+		s.x += s.vx + sample(flow.u, s.x, s.y)*0.7
+		s.y -= s.vy*0.6 - sample(flow.v, s.x, s.y)*0.5
 		s.life--
 
 		if s.life > 0 && s.y >= 0 && s.x >= 0 && s.x < float64(w) {
