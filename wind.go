@@ -5,7 +5,7 @@ import "math/rand"
 // 炎の揺らぎ方を決めるつまみ。
 const (
 	leanPower   = 0.28 // 炎全体の傾きの強さ
-	curlPower   = 0.60 // 昇っていくうねりの強さ
+	curlPower   = 0.48 // 昇っていくうねりの強さ
 	breathPower = 0.45 // 炎の高さの伸び縮みの強さ（0〜1）
 )
 

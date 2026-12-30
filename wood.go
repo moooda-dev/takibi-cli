@@ -108,13 +108,14 @@ var flameOverWood = rgb{0.92, 0.72, 0.45}
 var bark = rgb{92, 50, 26}
 
 // cover は、薪の上に炎を重ねた色を返す。炎が明るいところほど、後ろの薪は見えにくくなる。
-func (p woodPixel) cover(fire rgb) rgb {
+// light は炎の照り返しの強さ。
+func (p woodPixel) cover(fire rgb, light float64) rgb {
 	if !p.covered {
 		return fire
 	}
 	visible := 1 - clamp01(fire.r/200)
 	// ふちを少し暗くして、重なった薪どうしを見分けやすくする
-	shade := p.tone * (1 - 0.45*p.edge*p.edge)
+	shade := p.tone * light * (1 - 0.45*p.edge*p.edge)
 	seen := rgb{fire.r * flameOverWood.r, fire.g * flameOverWood.g, fire.b * flameOverWood.b}
 	return mix(bark, shade*visible, seen, 1)
 }
