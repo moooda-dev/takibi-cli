@@ -69,8 +69,9 @@ func renderTimer(p *pomodoro, now time.Time) string {
 	var sb strings.Builder
 
 	if p.mode == rest {
-		text := "休憩 " + clock // 全角2文字は4マスなので、幅は合わせて10マス
-		fmt.Fprintf(&sb, "\x1b[24;%dH\x1b[48;2;0;0;0m\x1b[38;2;130;100;80m%s", (screenCols-10)/2+1, text)
+		text := "休憩 " + clock
+		cells := 5 + len(clock) // 全角の「休憩」が4マス、空白が1マス
+		fmt.Fprintf(&sb, "\x1b[24;%dH\x1b[48;2;0;0;0m\x1b[38;2;130;100;80m%s", (screenCols-cells)/2+1, text)
 		return sb.String()
 	}
 

@@ -17,6 +17,9 @@ func main() {
 	style := flag.String("wood", "tipi", "薪の組み方（tipi: 円錐形、yagura: 井桁）")
 	soundPath := flag.String("sound", "", "焚き火の音の mp3（省略すると ~/.config/takibi/fire.mp3）")
 	volume := flag.Int("volume", 100, "音量（0〜100、0 で無音）")
+	focusFor, restFor := focusTime, breakTime
+	flag.Func("focus", "集中の長さ。数字だけなら分、90s や 1h とも書ける（省略すると 25）", timeFlag(&focusFor))
+	flag.Func("break", "休憩の長さ。書き方は -focus と同じ（省略すると 5）", timeFlag(&restFor))
 	flag.Parse()
 	logs, err := findWood(*style)
 	if err != nil {
@@ -40,7 +43,7 @@ func main() {
 	// 終わるときに元へ戻す：色 → カーソル → 元の画面
 	defer fmt.Print("\x1b[0m\x1b[?25h\x1b[?1049l")
 
-	timer := newPomodoro(time.Now())
+	timer := newPomodoro(time.Now(), focusFor, restFor)
 	usage := newMemory()
 	usageCh := watchMemory(ctx)
 	lay := layoutOf(timer.mode)
