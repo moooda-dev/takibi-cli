@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 )
 
 // log は1本の薪。根元（footX, footY）から先端（tipX, tipY）へ伸びる。
@@ -53,13 +54,18 @@ func nextWood(name string) string {
 	return woodOrder[(i+1)%len(woodOrder)]
 }
 
-// findWood は、名前から薪の組み方を探す。
-func findWood(name string) ([]log, error) {
-	logs, ok := woodStyles[name]
-	if !ok {
-		return nil, fmt.Errorf("薪の組み方 %q はありません（tipi か yagura を指定してください）", name)
+// woodLabels は、画面に出すときの名前。
+var woodLabels = map[string]string{"tipi": "ティピー", "yagura": "ヤグラ"}
+
+// findWood は、入力された名前から薪の組み方を探し、正式な名前を返す。
+func findWood(name string) (string, error) {
+	switch strings.ToLower(name) {
+	case "tipi", "tipy", "tepee", "ティピー":
+		return "tipi", nil
+	case "yagura", "ヤグラ":
+		return "yagura", nil
 	}
-	return logs, nil
+	return "", fmt.Errorf("薪の組み方 %q はありません（tipi か yagura を指定してください）", name)
 }
 
 // woodPixel は、1ピクセルぶんの薪。

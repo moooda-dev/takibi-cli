@@ -49,7 +49,7 @@ go run ./cmd/takibi
 | `focus 50` | 集中を50分にする。集中中なら、その場で数え直す |
 | `break 10` | 休憩を10分にする。休憩中なら、その場で数え直す |
 | `skip` | 集中と休憩を、すぐに切り替える |
-| `wood yagura` | 薪の組み方を変える（`tipi` / `yagura`） |
+| `firewood` | 薪の組み方を入れ替える。`firewood yagura` のように指定もできる |
 | `volume 50` | 音量を変える（0〜100） |
 | `memory off` | アプリごとのメモリの表示を消す（`on` で戻す） |
 | `help` | コマンドの一覧を出す |
@@ -70,12 +70,12 @@ go run ./cmd/takibi
 |---|---|---|
 | `-focus` | 集中の長さ。数字だけなら分。`90s` や `1h30m` とも書ける | `25` |
 | `-break` | 休憩の長さ。書き方は `-focus` と同じ | `5` |
-| `-wood` | 薪の組み方。`tipi`（円錐形）か `yagura`（井桁） | `tipi` |
+| `-firewood` | 薪の組み方。`tipi`（円錐形）か `yagura`（井桁） | `tipi` |
 | `-volume` | 音量。0〜100 で、0 は無音 | `100` |
 | `-sound` | 焚き火の音に使う mp3 ファイル | `~/.config/takibi/fire.mp3` |
 
 ```sh
-takibi -focus 50 -break 10 -wood yagura
+takibi -focus 50 -break 10 -firewood yagura
 ```
 
 ## 焚き火の音
