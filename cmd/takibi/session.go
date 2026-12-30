@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	keyHint  = ": コマンド入力   p モード切り替え   w 薪の切り替え   q 終了"
-	helpText = "watch / pomodoro / focus 50 / break 10 / skip / firewood / volume 50 / quit"
+	keyHint  = ": コマンド入力   p モード切り替え   w 薪の切り替え   s 音   q 終了"
+	helpText = "watch  pomodoro  focus 50  break 10  skip  firewood  sound  volume 50  quit"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -100,6 +100,8 @@ func (s *session) press(key byte, now time.Time) {
 		}
 	case 'w':
 		s.setWood(nextWood(s.wood))
+	case 's':
+		s.enter("sound", now)
 	case 'm':
 		s.showApps = !s.showApps
 	case 'q':
@@ -179,6 +181,8 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		}
 		s.setWood(next)
 		return "薪を" + woodLabels[next] + "にしました", nil
+	case "sound":
+		return s.setSound(arg)
 	case "volume", "v":
 		return s.setVolume(arg)
 	case "memory", "m":
@@ -225,25 +229,67 @@ func (s *session) setTime(m mode, label string, current time.Duration, arg strin
 	return fmt.Sprintf("次の%sから%sにします", label, spell(d)), nil
 }
 
-// setVolume は、音量を変える。まだ音を流していなければ、ここで流し始める。
+// loadSound は、まだ音を流していなければ、流し始める。
+func (s *session) loadSound(level float64) error {
+	if s.sound != nil {
+		return nil
+	}
+	opened, err := openSound(s.soundPath, level)
+	if err != nil {
+		return fmt.Errorf("音を流せません: %w", err)
+	}
+	if opened == nil {
+		return errors.New("音源がありません（~/.config/takibi/fire.mp3 に置いてください）")
+	}
+	s.sound = opened
+	return nil
+}
+
+// setVolume は、音量を変える。オフにしていても、音量を指定したらオンに戻す。
 func (s *session) setVolume(arg string) (string, error) {
 	v, err := strconv.Atoi(arg)
 	if err != nil || v < 0 || v > 100 {
 		return "", errors.New("音量は 0 から 100 で指定してください")
 	}
 	level := float64(v) / 100
-	if s.sound == nil && v > 0 {
-		if s.sound, err = openSound(s.soundPath, level); err != nil {
-			return "", fmt.Errorf("音を流せません: %w", err)
-		}
-		if s.sound == nil {
-			return "", errors.New("音源がありません（~/.config/takibi/fire.mp3 に置いてください）")
+	if v > 0 {
+		if err := s.loadSound(level); err != nil {
+			return "", err
 		}
 	}
 	if s.sound != nil {
-		s.sound.master = level
+		s.sound.master, s.sound.muted = level, false
 	}
 	return fmt.Sprintf("音量を %d にしました", v), nil
+}
+
+// setSound は、音をオンかオフにする。arg が空なら、いまと逆にする。
+func (s *session) setSound(arg string) (string, error) {
+	on := !s.sound.on()
+	switch arg {
+	case "":
+	case "on":
+		on = true
+	case "off":
+		on = false
+	default:
+		return "", errors.New("sound on か sound off と入力してください")
+	}
+
+	if !on {
+		if s.sound != nil {
+			s.sound.muted = true
+		}
+		return "音をオフにしました", nil
+	}
+	if err := s.loadSound(1); err != nil {
+		return "", err
+	}
+	s.sound.muted = false
+	if s.sound.master == 0 { // 音量が 0 のままだと、オンにしても聞こえない
+		s.sound.master = 1
+	}
+	return "音をオンにしました", nil
 }
 
 // render は、画面全体を1フレーム分の文字列にする。
