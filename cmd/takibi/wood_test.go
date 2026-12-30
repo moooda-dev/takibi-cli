@@ -51,8 +51,13 @@ func TestWoodCharAndCrack(t *testing.T) {
 }
 
 func TestFindWood(t *testing.T) {
-	if _, err := findWood("tipi"); err != nil {
-		t.Error(err)
+	for name := range woodStyles {
+		if got, err := findWood(name); err != nil || got != name || woodLabels[name] == "" {
+			t.Errorf("%s: got %q %v", name, got, err)
+		}
+	}
+	if got, _ := findWood("Tipy"); got != "tipi" {
+		t.Errorf("書き間違いを拾えない: %q", got)
 	}
 	if _, err := findWood("unknown"); err == nil {
 		t.Error("知らない名前なのにエラーにならない")

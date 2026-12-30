@@ -34,9 +34,12 @@ func TestCommands(t *testing.T) {
 	if !s.timer.update(now) || s.timer.mode != rest || s.timer.clock(now) != "01:30" {
 		t.Errorf("休憩へ進まない: %s", s.timer.clock(now))
 	}
-	typeKeys(s, ":wood yagura\r", now)
-	if s.wood != "yagura" {
-		t.Errorf("薪が変わらない: %s", s.wood)
+	for _, c := range []struct{ line, want string }{
+		{"firewood", "yagura"}, {"firewood", "tipi"}, {"firewood yagura", "yagura"}, {"firewood tipi", "tipi"},
+	} {
+		if typeKeys(s, ":"+c.line+"\r", now); s.wood != c.want {
+			t.Errorf("%s のあと: %s", c.line, s.wood)
+		}
 	}
 	typeKeys(s, ":memory off\r", now)
 	if s.showApps {
@@ -51,7 +54,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"focus", "focus abc", "break -1", "wood log", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"focus", "focus abc", "break -1", "firewood log", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {

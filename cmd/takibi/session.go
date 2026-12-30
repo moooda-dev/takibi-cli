@@ -10,7 +10,7 @@ import (
 
 const (
 	keyHint  = ": コマンド入力   w 薪の切り替え   m 内訳の表示   q 終了"
-	helpText = "focus 50 / break 10 / skip / wood yagura / volume 50 / memory off / quit"
+	helpText = "focus 50 / break 10 / skip / firewood / volume 50 / memory off / quit"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -92,15 +92,16 @@ func (s *session) run(line string, now time.Time) (string, error) {
 	case "skip", "s":
 		s.timer.endsAt = now
 		return "次へ進みました", nil
-	case "wood":
-		if arg == "" {
-			arg = nextWood(s.wood)
+	case "firewood", "wood":
+		next := nextWood(s.wood) // 名前がなければ、もう一方に入れ替える
+		if arg != "" {
+			var err error
+			if next, err = findWood(arg); err != nil {
+				return "", err
+			}
 		}
-		if _, err := findWood(arg); err != nil {
-			return "", err
-		}
-		s.setWood(arg)
-		return "薪を " + arg + " にしました", nil
+		s.setWood(next)
+		return "薪を" + woodLabels[next] + "にしました", nil
 	case "volume", "v":
 		return s.setVolume(arg)
 	case "memory", "m":
