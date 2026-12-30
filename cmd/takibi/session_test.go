@@ -111,24 +111,22 @@ func TestPromptFitsScreen(t *testing.T) {
 	}
 }
 
-// 起動時の質問に答えると、その長さでポモドーロが始まること。
-func TestStartupQuestions(t *testing.T) {
+// 鑑賞モードで p を押し、質問に答えると、その長さでポモドーロが始まること。
+func TestPomodoroQuestions(t *testing.T) {
 	now := time.Now()
 	for _, c := range []struct {
 		keys        string
 		watching    bool
 		focus, rest time.Duration
 	}{
-		{"1", true, focusTime, breakTime},
-		{"x2\r\r", false, focusTime, breakTime}, // Enter だけなら、もとの長さ
-		{"250\r10\r", false, 50 * time.Minute, 10 * time.Minute},
-		{"2abc\r0\r90s\r\r", false, 90 * time.Second, breakTime}, // 間違えたら聞き直す
-		{"\x1b", true, focusTime, breakTime},
-		{"250\r\x1b", true, focusTime, breakTime}, // 途中でやめたら、何も変えない
+		{"p\r\r", false, focusTime, breakTime}, // Enter だけなら、もとの長さ
+		{"p50\r10\r", false, 50 * time.Minute, 10 * time.Minute},
+		{"pabc\r0\r90s\r\r", false, 90 * time.Second, breakTime}, // 間違えたら聞き直す
+		{"p\x1b", true, focusTime, breakTime},
+		{"p50\r\x1b", true, focusTime, breakTime}, // 途中でやめたら、何も変えない
 	} {
 		s := newTestSession(now)
 		s.watching = true
-		s.askMode(now)
 		typeKeys(s, c.keys, now)
 		if s.watching != c.watching || s.timer.focusFor != c.focus || s.timer.restFor != c.rest || s.prompt.open {
 			t.Errorf("%q: 鑑賞=%v 集中=%v 休憩=%v 入力欄=%v", c.keys, s.watching, s.timer.focusFor, s.timer.restFor, s.prompt.open)
@@ -178,7 +176,10 @@ func TestSwitchModes(t *testing.T) {
 	if !s.prompt.failed {
 		t.Error("鑑賞中の skip がエラーにならない")
 	}
-	typeKeys(s, "p30\r\r", now)
+	typeKeys(s, "p30\r\r", later) // 答えた時刻から、ちょうど30分を数える
+	if got := s.timer.clock(later); got != "30:00" {
+		t.Errorf("始まりの残り時間: %s", got)
+	}
 	if s.mode() != focus || s.timer.focusFor != 30*time.Minute || s.fire.lay != focusLayout {
 		t.Error("ポモドーロが始まらない")
 	}

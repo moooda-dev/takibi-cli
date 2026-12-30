@@ -8,9 +8,8 @@ import (
 // question は、一番下の行で利用者に聞くこと。
 type question struct {
 	text     string
-	choices  string                  // 空でなければ、この中の1文字を押すだけで答えになる
-	fallback string                  // 何も打たずに Enter を押したときの答え
-	answer   func(text string) error // 答えを受け取る。エラーなら、理由を出してもう一度聞く
+	fallback string                                 // 何も打たずに Enter を押したときの答え
+	answer   func(text string, now time.Time) error // 答えを受け取る。エラーなら、理由を出してもう一度聞く
 }
 
 // ask は、質問を出して答えを待つ。
@@ -27,49 +26,33 @@ func (s *session) reply(text string, now time.Time) {
 	if text == "" {
 		text = q.fallback
 	}
-	if err := q.answer(text); err != nil {
+	if err := q.answer(text, now); err != nil {
 		s.ask(q)
 		s.prompt.label = err.Error() + " "
 		s.prompt.failed = true
 	}
 }
 
-// askMode は、鑑賞とポモドーロのどちらにするかを聞く。
-func (s *session) askMode(now time.Time) {
-	s.ask(question{
-		text:    "どちらで過ごしますか？   1 鑑賞   2 ポモドーロ",
-		choices: "12",
-		answer: func(text string) error {
-			if text == "1" {
-				s.watch(now)
-			} else {
-				s.askTimes()
-			}
-			return nil
-		},
-	})
-}
-
 // askTimes は、集中と休憩の長さを順に聞いてから、ポモドーロを始める。
 func (s *session) askTimes() {
 	focusFor := s.timer.focusFor
-	s.ask(timeQuestion("集中", focusFor, func(d time.Duration) {
+	s.ask(timeQuestion("集中", focusFor, func(d time.Duration, now time.Time) {
 		focusFor = d
-		s.ask(timeQuestion("休憩", s.timer.restFor, func(d time.Duration) {
-			s.startPomodoro(focusFor, d, time.Now())
+		s.ask(timeQuestion("休憩", s.timer.restFor, func(d time.Duration, now time.Time) {
+			s.startPomodoro(focusFor, d, now)
 		}))
 	}))
 }
 
-// timeQuestion は、長さを聞く質問を作る。Enter だけなら now のまま。
-func timeQuestion(label string, now time.Duration, set func(time.Duration)) question {
+// timeQuestion は、長さを聞く質問を作る。Enter だけなら current のまま。
+func timeQuestion(label string, current time.Duration, set func(time.Duration, time.Time)) question {
 	return question{
-		text:     fmt.Sprintf("%sは何分にしますか？（Enter で %s）", label, spell(now)),
-		fallback: now.String(),
-		answer: func(text string) error {
+		text:     fmt.Sprintf("%sは何分にしますか？（Enter で %s）", label, spell(current)),
+		fallback: current.String(),
+		answer: func(text string, now time.Time) error {
 			d, err := parseTime(text)
 			if err == nil {
-				set(d)
+				set(d, now)
 			}
 			return err
 		},
