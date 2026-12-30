@@ -54,7 +54,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"focus abc", "break -1", "firewood log", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"focus abc", "break -1", "firewood log", "sound x", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {
@@ -163,5 +163,47 @@ func TestSwitchModes(t *testing.T) {
 	typeKeys(s, ":watch\r", now)
 	if !s.watching {
 		t.Error("watch で鑑賞モードにならない")
+	}
+}
+
+// 音を切って戻すと、もとの音量に戻ること。
+func TestSoundToggle(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	s.sound = &sound{master: 0.5}
+
+	for _, c := range []struct {
+		keys string
+		on   bool
+	}{
+		{"s", false}, {"s", true}, {":sound off\r", false}, {":sound off\r", false},
+		{":sound on\r", true}, {":sound\r", false}, {":volume 50\r", true},
+	} {
+		typeKeys(s, c.keys, now)
+		if s.sound.on() != c.on || s.sound.master != 0.5 || s.prompt.failed {
+			t.Errorf("%q: オン=%v 音量=%v（%s）", c.keys, s.sound.on(), s.sound.master, s.prompt.message)
+		}
+		if loud := s.sound.target(rest, 1) > 0; loud != c.on {
+			t.Errorf("%q: 音が出る=%v", c.keys, loud)
+		}
+	}
+
+	typeKeys(s, ":volume 0\rs", now) // 音量 0 からオンにしたら、聞こえる音量にする
+	if !s.sound.on() || s.sound.master != 1 {
+		t.Errorf("音量 0 からオンにならない: %v", s.sound.master)
+	}
+}
+
+// 音源がないときは、落ちずに案内を出すこと。
+func TestSoundToggleWithoutFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, "s", now)
+	if s.sound != nil || !s.prompt.failed {
+		t.Errorf("案内が出ない: %q", s.prompt.message)
+	}
+	if text, _, _ := s.prompt.line(now); cells(text) > screenCols {
+		t.Errorf("案内の幅が %d", cells(text))
 	}
 }

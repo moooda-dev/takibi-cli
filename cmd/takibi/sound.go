@@ -25,6 +25,7 @@ const (
 type sound struct {
 	player *oto.Player
 	master float64 // 利用者が決めた音量（0〜1）
+	muted  bool    // オフなら true。master は覚えたままにする
 	volume float64 // いまの音量。急に変わらないよう、少しずつ目標へ近づける
 }
 
@@ -89,12 +90,25 @@ func (s *sound) update(m mode, level float64) {
 	if s == nil {
 		return
 	}
-	target := s.master * (0.6 + 0.4*level) // 炎が大きいほど大きな音
-	if m == focus {
-		target *= focusVolume
-	}
-	s.volume += (target - s.volume) * 0.04
+	s.volume += (s.target(m, level) - s.volume) * 0.04
 	s.player.SetVolume(s.volume)
+}
+
+// target は、目標の音量を返す。
+func (s *sound) target(m mode, level float64) float64 {
+	if s.muted {
+		return 0
+	}
+	v := s.master * (0.6 + 0.4*level) // 炎が大きいほど大きな音
+	if m == focus {
+		v *= focusVolume
+	}
+	return v
+}
+
+// on は、音が鳴る状態なら true を返す。
+func (s *sound) on() bool {
+	return s != nil && !s.muted && s.master > 0
 }
 
 // loop は、音源を継ぎ目なく繰り返す io.Reader。
