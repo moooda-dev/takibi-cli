@@ -28,7 +28,7 @@ var focusLayout = layout{
 // 休憩中：焚き火を画面いっぱいに広げる。
 var restLayout = layout{
 	width: 80, height: 46, row: 1, col: 1,
-	woodSize: 15,
+	woodSize: 17,
 	small:    flame{width: 5.8, cooling: 0.038},
 	big:      flame{width: 10.5, cooling: 0.014},
 }

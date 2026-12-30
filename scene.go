@@ -15,6 +15,7 @@ type scene struct {
 
 	usual float64 // 炎のいつもの明るさ。ゆっくり追いかける平均
 	light float64 // 照り返しの強さ。いつもどおりなら 1
+	level float64 // 炎の大きさ（0〜1）
 }
 
 // newScene は、火をつけたばかりの焚き火を作る。
@@ -35,6 +36,7 @@ func newScene(lay layout, logs []log) *scene {
 
 // update は、焚き火を1コマ進める。level は炎の大きさ（0〜1）。
 func (s *scene) update(level float64) {
+	s.level = level
 	burn(s.heat, s.lay.flameAt(level), s.air, s.flow)
 	drift(s.smoke, s.heat, s.flow)
 	spreadLight(s.glow, s.work, s.heat)
@@ -63,7 +65,7 @@ func (s *scene) paint(redness float64) [][]rgb {
 		canvas[y] = make([]rgb, s.lay.width)
 		for x := range canvas[y] {
 			fire := redden(colorOf(s.heat[y][x]), redness)
-			canvas[y][x] = s.haze(s.wood[y][x].cover(fire, s.light), x, y, redness)
+			canvas[y][x] = s.haze(s.wood[y][x].cover(fire, s.light, s.ember(x, y)), x, y, redness)
 		}
 	}
 
@@ -86,6 +88,12 @@ func (s *scene) paint(redness float64) [][]rgb {
 		s.dot(canvas, p.x, p.y, 0.15+0.55*b)
 	}
 	return canvas
+}
+
+// ember は、薪の割れ目の中の熾火の強さ（0〜1）。場所ごとにずれて、ゆっくり明滅する。
+func (s *scene) ember(x, y int) float64 {
+	breath := noise(float64(x)*0.25, float64(y)*0.25+s.air.time*0.03)
+	return clamp01((0.45 + 0.4*s.level) * (0.4 + 1.2*breath))
 }
 
 // haze は、c の上に、煙と光のにじみを重ねる。
