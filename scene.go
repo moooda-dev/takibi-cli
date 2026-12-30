@@ -7,6 +7,9 @@ type scene struct {
 	wood   [][]woodPixel
 	air    *wind
 	flow   *fluid
+	smoke  [][]float64
+	glow   [][]float64 // 炎のまわりに広がる光
+	work   [][]float64 // ぼかしの計算用
 	coals  []coal
 	sparks []spark
 
@@ -22,6 +25,9 @@ func newScene(lay layout, logs []log) *scene {
 		wood:  newWood(logs, lay.width, lay.height, lay.woodSize),
 		air:   &wind{},
 		flow:  newFluid(lay.width, lay.height),
+		smoke: newGrid(lay.width, lay.height),
+		glow:  newGrid(lay.width, lay.height),
+		work:  newGrid(lay.width, lay.height),
 		coals: newCoals(lay.width, lay.height, lay.woodSize),
 		light: 1,
 	}
@@ -30,6 +36,8 @@ func newScene(lay layout, logs []log) *scene {
 // update は、焚き火を1コマ進める。level は炎の大きさ（0〜1）。
 func (s *scene) update(level float64) {
 	burn(s.heat, s.lay.flameAt(level), s.air, s.flow)
+	drift(s.smoke, s.heat, s.flow)
+	spreadLight(s.glow, s.work, s.heat)
 	smolder(s.coals, level)
 	s.sparks = emit(s.sparks, s.lay.width, s.lay.height, s.lay.woodSize, level)
 	s.sparks = fly(s.sparks, s.lay.width, s.flow)
@@ -50,12 +58,12 @@ func (s *scene) update(level float64) {
 func (s *scene) paint(redness float64) [][]rgb {
 	canvas := make([][]rgb, s.lay.height)
 
-	// 薪と、その手前の炎
+	// 薪と、その手前の炎。さらに煙と光のにじみを重ねる
 	for y := range canvas {
 		canvas[y] = make([]rgb, s.lay.width)
 		for x := range canvas[y] {
 			fire := redden(colorOf(s.heat[y][x]), redness)
-			canvas[y][x] = s.wood[y][x].cover(fire, s.light)
+			canvas[y][x] = s.haze(s.wood[y][x].cover(fire, s.light), x, y, redness)
 		}
 	}
 
@@ -78,6 +86,17 @@ func (s *scene) paint(redness float64) [][]rgb {
 		s.dot(canvas, p.x, p.y, 0.15+0.55*b)
 	}
 	return canvas
+}
+
+// haze は、c の上に、煙と光のにじみを重ねる。
+func (s *scene) haze(c rgb, x, y int, redness float64) rgb {
+	edge := fade(x, y, s.lay.width)
+	glow := s.glow[y][x]
+
+	// 煙は炎に照らされたところほど明るい。明るい炎の上では見えない
+	smoke := s.smoke[y][x] * edge * (0.35 + 1.5*glow) * (1 - clamp01(c.r/160))
+	c = mix(c, 1, smokeColor, smoke)
+	return mix(c, 1, redden(glowColor, redness), glow*glowPower*edge)
 }
 
 // dot は、(x, y) に熱 heat の光る点を重ねる。もとの色のほうが明るければ、そのまま残す。

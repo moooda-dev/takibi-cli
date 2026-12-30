@@ -19,7 +19,7 @@ type layout struct {
 
 // 集中中：タイマーが主役。焚き火はその下に小さく置く。
 var focusLayout = layout{
-	width: 30, height: 26, row: 10, col: 26,
+	width: 44, height: 26, row: 10, col: 19,
 	woodSize: 8,
 	small:    flame{width: 3.2, cooling: 0.066},
 	big:      flame{width: 5.2, cooling: 0.027},
