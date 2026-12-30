@@ -13,7 +13,7 @@ const (
 	flicker  = 0.5   // 火元の明滅の強さ（0〜1）
 )
 
-// flame は、炎の大きさを決めるつまみ。値は main.go にある。
+// flame は、炎の大きさを決めるつまみ。モードごとの値は screen.go にある。
 type flame struct {
 	width   float64 // 火元の幅（中心から端まで、ピクセル単位）。大きいほど太い炎
 	cooling float64 // 1コマごとに失う熱。大きいほど低い炎
