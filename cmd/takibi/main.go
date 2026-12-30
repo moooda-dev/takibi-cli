@@ -23,6 +23,7 @@ func main() {
 	volume := flag.Int("volume", 100, "音量（0〜100、0 で無音）")
 	transparent := flag.Bool("transparent", false, "背景を塗らず、ターミナルの透過や壁紙を見せる")
 	stars := flag.Bool("stars", true, "鑑賞モードで星空を出す（消すときは -stars=false）")
+	notifying := flag.Bool("notify", true, "集中と休憩の切り替わりを通知する（切るときは -notify=false）")
 	flag.Parse()
 
 	// 時間を指定していたら、ポモドーロを始めたいとみなす
@@ -74,6 +75,8 @@ func main() {
 
 		transparent: *transparent,
 		stars:       *stars,
+		notify:      notify,
+		notifying:   *notifying,
 	}
 	s.cols, s.rows = terminalSize()
 	s.relight()

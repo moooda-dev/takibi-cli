@@ -10,7 +10,7 @@ import (
 
 const (
 	keyHint  = ": コマンド   p 鑑賞/ポモドーロ   w 薪   n 星空   s 音   t 透過   q 終了"
-	helpText = "watch pomodoro focus break skip firewood stars sound volume transparent quit"
+	helpText = "watch pomodoro focus break skip firewood stars sound volume transparent notify"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -35,6 +35,10 @@ type session struct {
 	apps      []app  // メモリを多く使っているアプリ
 	showApps  bool
 	quit      bool
+
+	notify    func(title, body string) // 通知を出す関数
+	notifying bool                     // 切り替わりを通知するなら true
+	skipped   bool                     // skip で切り替えるところなら true
 
 	transparent bool // 背景を塗らないなら true
 	stars       bool // 鑑賞モードで星空を出すなら true
@@ -105,10 +109,48 @@ func (s *session) setStars(arg string) (string, error) {
 func (s *session) update(now time.Time) {
 	if !s.watching && s.timer.update(now) {
 		s.relight()
+		s.announce(now)
 	}
 	s.usage.update()
 	s.fire.update(s.usage.level())
 	s.sound.update(s.mode(), s.usage.level())
+}
+
+// announce は、集中と休憩が切り替わったことを知らせる。
+func (s *session) announce(now time.Time) {
+	skipped := s.skipped
+	s.skipped = false
+	if skipped { // 自分で切り替えたのだから、知らせなくてよい
+		return
+	}
+	title, body := "集中おわり", spell(s.timer.restFor)+"休憩しましょう"
+	if s.timer.mode == focus {
+		title, body = "休憩おわり", spell(s.timer.focusFor)+"集中しましょう"
+	}
+	if !s.prompt.open { // 入力の途中なら、じゃまをしない
+		s.prompt.say(title+"。"+body, false, now, 2*messageTime)
+	}
+	if s.notifying && s.notify != nil {
+		s.notify("takibi｜"+title, body)
+	}
+}
+
+// setNotify は、通知を出すかどうかを変える。arg が空なら、いまと逆にする。
+func (s *session) setNotify(arg string) (string, error) {
+	switch arg {
+	case "":
+		s.notifying = !s.notifying
+	case "on":
+		s.notifying = true
+	case "off":
+		s.notifying = false
+	default:
+		return "", errors.New("notify on か notify off と入力してください")
+	}
+	if s.notifying {
+		return "切り替わりを通知します", nil
+	}
+	return "通知をオフにしました", nil
 }
 
 // watch は、鑑賞モードにする。
@@ -219,7 +261,7 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		if s.watching {
 			return "", errors.New("鑑賞モードでは使えません（pomodoro で始められます）")
 		}
-		s.timer.endsAt = now
+		s.timer.endsAt, s.skipped = now, true
 		return "次へ進みました", nil
 	case "firewood", "wood":
 		next := nextWood(s.wood) // 名前がなければ、もう一方に入れ替える
@@ -237,6 +279,8 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		return s.setVolume(arg)
 	case "stars", "star", "sky":
 		return s.setStars(arg)
+	case "notify":
+		return s.setNotify(arg)
 	case "transparent", "t":
 		return s.setTransparent(arg)
 	case "memory", "m":
