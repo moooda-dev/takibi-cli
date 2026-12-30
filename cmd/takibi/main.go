@@ -75,6 +75,7 @@ func main() {
 		transparent: *transparent,
 		stars:       *stars,
 	}
+	s.cols, s.rows = terminalSize()
 	s.relight()
 	if *modeName == "pomodoro" {
 		s.startPomodoro(focusFor, restFor, time.Now())
@@ -104,6 +105,8 @@ func main() {
 			}
 		}
 
+		cols, rows := terminalSize()
+		s.resize(cols, rows, now)
 		s.update(now)
 		fmt.Print(s.render(now))
 		<-ticker.C // 次の合図まで待つ

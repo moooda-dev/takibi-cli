@@ -23,11 +23,15 @@ type fluid struct {
 	pressure [][]float64
 	work     [][]float64 // 計算の途中で使う置き場所
 	spare    [][]float64
+
+	// 速さの倍率。大きな焚き火ほど速く昇らないと、間延びして見える。
+	// 大きさが4倍なら2倍（平方根）にすると、大きさが違っても同じ動き方に見える
+	pace float64
 }
 
 func newFluid(w, h int) *fluid {
 	return &fluid{
-		w: w, h: h,
+		w: w, h: h, pace: 1,
 		u: newGrid(w, h), v: newGrid(w, h), pressure: newGrid(w, h),
 		work: newGrid(w, h), spare: newGrid(w, h),
 	}
@@ -41,10 +45,11 @@ func (f *fluid) step(heat [][]float64, push float64) {
 	f.u, f.work = f.work, f.u
 	f.v, f.spare = f.spare, f.v
 
+	keep := math.Pow(drag, 1/f.pace)
 	for y := range heat {
 		for x, hot := range heat[y] {
-			f.u[y][x] = f.u[y][x]*drag + push*hot
-			f.v[y][x] = f.v[y][x]*drag - buoyancy*hot
+			f.u[y][x] = f.u[y][x]*keep + push*hot
+			f.v[y][x] = f.v[y][x]*keep - buoyancy*hot
 		}
 	}
 	f.keepSwirls()
@@ -65,7 +70,7 @@ func (f *fluid) carry(grid [][]float64) {
 func (f *fluid) advect(dst, src [][]float64) {
 	for y := range dst {
 		for x := range dst[y] {
-			dst[y][x] = sample(src, float64(x)-f.u[y][x], float64(y)-f.v[y][x]+updraft)
+			dst[y][x] = sample(src, float64(x)-f.u[y][x], float64(y)-f.v[y][x]+updraft*f.pace)
 		}
 	}
 }
@@ -109,7 +114,7 @@ func (f *fluid) balance(heat [][]float64) {
 	for y := range gap {
 		for x := range gap[y] {
 			// 熱いところは膨らむので、そのぶん空気が出ていくのは正しい
-			gap[y][x] = f.divergence(x, y) - expand*heat[y][x]
+			gap[y][x] = f.divergence(x, y) - expand/f.pace*heat[y][x]
 		}
 	}
 	for i := 0; i < relaxStep; i++ {

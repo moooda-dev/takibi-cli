@@ -39,7 +39,8 @@ type sky struct {
 	stars  []star
 	meteor meteor
 	time   float64
-	w, h   int // ピクセル単位の大きさ
+	w, h   int     // ピクセル単位の大きさ
+	scale  float64 // 標準の大きさに対する倍率
 
 	poleX, poleY float64     // 空が回る中心。画面の外にある
 	light        [][]rgb     // 夜空と天の川の淡い光
@@ -49,7 +50,7 @@ type sky struct {
 
 // newSky は、w×h ピクセルの星空を作る。
 func newSky(w, h int) *sky {
-	s := &sky{w: w, h: h, poleX: float64(w) * 0.22, poleY: -float64(h) * 0.35, view: newGrid(w, h)}
+	s := &sky{w: w, h: h, scale: float64(h) / 46, poleX: float64(w) * 0.22, poleY: -float64(h) * 0.35, view: newGrid(w, h)}
 	s.light = make([][]rgb, h)
 	for y := range s.light {
 		s.light[y] = make([]rgb, w)
@@ -60,11 +61,11 @@ func newSky(w, h int) *sky {
 
 	// 回っても星が途切れないよう、画面より広い円の中に散らす
 	radius := math.Hypot(float64(w)-s.poleX, float64(h)-s.poleY)
-	for i := 0; i < int(starDensity*math.Pi*radius*radius); i++ {
+	for i := 0; i < int(starDensity*math.Pi*radius*radius/s.scale); i++ {
 		r, angle := radius*math.Sqrt(rand.Float64()), rand.Float64()*2*math.Pi
 		x, y := r*math.Cos(angle), r*math.Sin(angle)
 		// 天の川の中には多く、外には少なく残す
-		if rand.Float64() > 0.3+1.1*galaxy(x, y) {
+		if rand.Float64() > 0.3+1.1*galaxy(x/s.scale, y/s.scale) {
 			continue
 		}
 		s.stars = append(s.stars, star{
@@ -107,11 +108,9 @@ func (s *sky) shine() {
 		for x := range s.light[y] {
 			// 画面の位置を、回る前の空の位置に戻す
 			dx, dy := float64(x)-s.poleX, float64(y)-s.poleY
-			g := galaxy(dx*cos+dy*sin, -dx*sin+dy*cos) * milkyWay
+			g := galaxy((dx*cos+dy*sin)/s.scale, (dy*cos-dx*sin)/s.scale) * milkyWay
 
-			// 端と地面の近くは暗くして、四角く切れて見えないようにする
-			side := ease(clamp01(float64(min(x, s.w-1-x)) / 9))
-			edge := side * ease(clamp01((1-low)*2.2)) * (0.5 + 0.5*clamp01(float64(y)/5))
+			edge := ease(clamp01((1 - low) * 2.2)) // 地面の近くは暗くする
 			s.light[y][x] = rgb{(3 + 30*g) * edge, (5 + 28*g) * edge, (13 + 36*g) * edge}
 		}
 	}
@@ -144,7 +143,7 @@ func (s *sky) launch() {
 	s.meteor = meteor{
 		x:  float64(s.w) * (0.5 - side*(0.1+0.3*rand.Float64())),
 		y:  float64(s.h) * 0.2 * rand.Float64(),
-		vx: side * (1.6 + 0.8*rand.Float64()), vy: 0.5 + 0.4*rand.Float64(),
+		vx: side * (1.6 + 0.8*rand.Float64()) * s.scale, vy: (0.5 + 0.4*rand.Float64()) * s.scale,
 		life: meteorLife,
 	}
 }
@@ -178,7 +177,7 @@ func (s *sky) drawMeteor(canvas [][]rgb) {
 
 // paintBehind は、描き終わった炎や煙の後ろに、夜空の光を足す。
 // transparent なら、光は足さず、空の見え方だけを調べる。
-func (s *sky) paintBehind(canvas [][]rgb, wood [][]woodPixel, transparent bool) {
+func (s *sky) paintBehind(canvas [][]rgb, covered func(x, y int) bool, transparent bool) {
 	s.dimmest = 0.1
 	if transparent {
 		s.dimmest = 0.3 // 明るい背景の上では、暗い星が黒い点に見えてしまう
@@ -187,7 +186,7 @@ func (s *sky) paintBehind(canvas [][]rgb, wood [][]woodPixel, transparent bool) 
 		for x, c := range canvas[y] {
 			view := 1.0
 			switch {
-			case wood[y][x].covered:
+			case covered(x, y):
 				view = 0
 			case c != unpainted:
 				view = 1 - clamp01(max(c.r, c.g, c.b)/hiddenBy)

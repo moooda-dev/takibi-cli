@@ -5,15 +5,18 @@ import "testing"
 // どの組み方も、両モードの画面からはみ出さないこと。
 func TestWoodFits(t *testing.T) {
 	for name, logs := range woodStyles {
-		for _, lay := range []layout{focusLayout, restLayout} {
+		for _, lay := range []layout{
+			layoutOf(focus, 80, 24), layoutOf(rest, 80, 24), layoutOf(focus, 200, 60), layoutOf(rest, 200, 60),
+			layoutOf(focus, minCols, minRows), layoutOf(rest, minCols, minRows),
+		} {
 			count := 0
-			for y, row := range newWood(logs, lay.width, lay.height, lay.woodSize) {
+			for y, row := range newWood(logs, lay.boxW, lay.boxH, lay.woodSize) {
 				for x, p := range row {
 					if !p.covered {
 						continue
 					}
 					count++
-					if y == 0 || x == 0 || x == lay.width-1 {
+					if y == 0 || x == 0 || x == lay.boxW-1 {
 						t.Errorf("%s: 薪が画面の端に届いている (%d, %d)", name, x, y)
 					}
 				}

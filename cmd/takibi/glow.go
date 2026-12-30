@@ -1,5 +1,7 @@
 package main
 
+import "math"
+
 const (
 	glowPower  = 1.0   // 光のにじみの明るさ
 	smokeBirth = 0.030 // 消えかけの炎から、1コマで生まれる煙の量
@@ -72,12 +74,13 @@ func at(row []float64, x int) float64 {
 // drift は、煙を1コマ進める。消えかけの炎から生まれ、空気の流れに乗って薄まっていく。
 func drift(smoke, heat [][]float64, flow *fluid) {
 	flow.carry(smoke)
+	birth, stay := smokeBirth/flow.pace, math.Pow(smokeStay, 1/flow.pace)
 	for y := range smoke {
 		for x := range smoke[y] {
 			if hot := heat[y][x]; hot > 0.01 && hot < 0.2 {
-				smoke[y][x] += smokeBirth
+				smoke[y][x] += birth
 			}
-			smoke[y][x] = min(smoke[y][x]*smokeStay, 1)
+			smoke[y][x] = min(smoke[y][x]*stay, 1)
 		}
 	}
 }

@@ -8,6 +8,15 @@ import (
 
 const ctrlC = 3 // Ctrl+C を押したときに届く文字
 
+// terminalSize は、画面の横と縦の文字数を返す。調べられなければ、標準の大きさとみなす。
+func terminalSize() (cols, rows int) {
+	cols, rows, err := term.GetSize(int(os.Stdout.Fd()))
+	if err != nil || cols <= 0 || rows <= 0 {
+		return screenCols, screenRows
+	}
+	return cols, rows
+}
+
 // watchKeys は、押されたキーを1つずつチャネルに流す。
 //
 // ふつうのターミナルは Enter を押すまで入力を渡さないので、すぐ届く設定（raw モード）に変える。

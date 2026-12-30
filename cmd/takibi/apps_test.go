@@ -56,8 +56,8 @@ func TestStatusFitsScreen(t *testing.T) {
 		for _, apps := range [][]app{nil, short, long} {
 			m := newMemory()
 			m.set(usage)
-			text := escape.ReplaceAllString(renderStatus(m, apps, background(false)), "")
-			if cells(text) != screenCols {
+			text := escape.ReplaceAllString(layoutOf(focus, 80, 24).renderStatus(m, apps, background(false)), "")
+			if cells(text) != 80 {
 				t.Errorf("幅が %d: %q", cells(text), text)
 			}
 			if len(apps) > 0 && !strings.Contains(text, apps[0].label()) {

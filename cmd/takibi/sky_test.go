@@ -23,7 +23,7 @@ func TestStarsOnlyInWatchMode(t *testing.T) {
 		}
 		for at, g := range marks {
 			y, x := at[0]*2, at[1]
-			if s.fire.wood[y][x].covered && s.fire.wood[y+1][x].covered {
+			if s.fire.covered(x, y) && s.fire.covered(x, y+1) {
 				t.Fatalf("星が薪に重なっている: %v", at)
 			}
 			if g.mark != bigStar && (g.mark <= braille || g.mark > braille+0xff) || cells(string(g.mark)) != 1 {

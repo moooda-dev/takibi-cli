@@ -13,14 +13,14 @@ type spark struct {
 
 type point struct{ x, y float64 }
 
-// newSpark は、薪のあたりから火の粉を1つ飛ばす。power は勢い。
-func newSpark(w, h int, size, power float64) spark {
+// newSpark は、薪のあたりから火の粉を1つ飛ばす。power は勢い、pace は大きさに合わせた速さの倍率。
+func newSpark(w, h int, size, power, pace float64) spark {
 	s := spark{
 		x:    float64(w-1)/2 + (rand.Float64()*2-1)*size*0.4,
 		y:    float64(h-1) - rand.Float64()*size*0.6,
-		vx:   (rand.Float64()*2 - 1) * 0.35 * power,
-		vy:   (0.4 + 0.5*rand.Float64()) * power,
-		span: 14 + rand.Intn(32),
+		vx:   (rand.Float64()*2 - 1) * 0.35 * power * pace,
+		vy:   (0.4 + 0.5*rand.Float64()) * power * pace,
+		span: int(float64(14+rand.Intn(32)) * pace),
 	}
 	s.life = s.span
 	for i := range s.trail {
@@ -30,15 +30,15 @@ func newSpark(w, h int, size, power float64) spark {
 }
 
 // emit は、このコマで生まれる火の粉を足す。level（0〜1）が大きいほど多い。
-func emit(sparks []spark, w, h int, size, level float64) []spark {
-	scale := size / restLayout.woodSize // 小さい焚き火では数も減らす
+func emit(sparks []spark, w, h int, size, level, pace float64) []spark {
+	scale := min(size/17, 1.5) // 小さい焚き火では数も減らす
 	if rand.Float64() < (0.06+0.35*level)*scale {
-		sparks = append(sparks, newSpark(w, h, size, 1))
+		sparks = append(sparks, newSpark(w, h, size, 1, pace))
 	}
 	// 薪が爆ぜて、まとめて飛ぶ
 	if rand.Float64() < 0.004+0.012*level {
 		for n := 3 + rand.Intn(int(4+8*scale)); n > 0; n-- {
-			sparks = append(sparks, newSpark(w, h, size, 1.4))
+			sparks = append(sparks, newSpark(w, h, size, 1.4, pace))
 		}
 	}
 	return sparks

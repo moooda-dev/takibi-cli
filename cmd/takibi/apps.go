@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/shirou/gopsutil/v4/process"
 )
@@ -146,6 +147,15 @@ func shorten(s string, limit int) string {
 		if used += runeCells(c); used > limit-1 {
 			return strings.TrimRight(s[:i], " ") + "…"
 		}
+	}
+	return s
+}
+
+// tail は、幅が limit に収まるように、前のほうを切り捨てる。
+func tail(s string, limit int) string {
+	for cells(s) > limit {
+		_, size := utf8.DecodeRuneInString(s)
+		s = s[size:]
 	}
 	return s
 }
