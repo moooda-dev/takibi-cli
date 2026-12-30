@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // log は1本の薪。根元（footX, footY）から先端（tipX, tipY）へ伸びる。
@@ -41,6 +42,15 @@ var woodStyles = map[string][]log{
 		{0.47, 0.67, 0.48, 0.68, 0.24},
 		{-0.64, 0.87, 0.58, 0.83, 0.19},
 	},
+}
+
+// woodOrder は、キーで切り替えるときの順番。
+var woodOrder = []string{"tipi", "yagura"}
+
+// nextWood は、name の次の組み方の名前を返す。最後まで行ったら最初に戻る。
+func nextWood(name string) string {
+	i := slices.Index(woodOrder, name)
+	return woodOrder[(i+1)%len(woodOrder)]
 }
 
 // findWood は、名前から薪の組み方を探す。

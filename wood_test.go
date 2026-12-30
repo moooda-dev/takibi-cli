@@ -58,3 +58,15 @@ func TestFindWood(t *testing.T) {
 		t.Error("知らない名前なのにエラーにならない")
 	}
 }
+
+// 切り替えを続けると、全部の組み方を通って元に戻ること。
+func TestNextWood(t *testing.T) {
+	name, seen := "tipi", map[string]bool{}
+	for range woodStyles {
+		seen[name] = true
+		name = nextWood(name)
+	}
+	if name != "tipi" || len(seen) != len(woodStyles) {
+		t.Errorf("一周しない: %v、最後は %s", seen, name)
+	}
+}

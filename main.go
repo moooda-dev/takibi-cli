@@ -1,4 +1,4 @@
-// takibi はターミナルで焚き火を燃やすポモドーロタイマー。炎の大きさはメモリ使用率で決まる。Ctrl+C で終了。
+// takibi はターミナルで焚き火を燃やすポモドーロタイマー。炎の大きさはメモリ使用率で決まる。q か Ctrl+C で終了。
 package main
 
 import (
@@ -38,6 +38,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	keys, restoreKeys := watchKeys()
+	defer restoreKeys()
+
 	// 別画面に切り替え → カーソルを隠す → 背景を黒にして全体を塗る
 	fmt.Print("\x1b[?1049h\x1b[?25l\x1b[48;2;0;0;0m\x1b[2J")
 	// 終わるときに元へ戻す：色 → カーソル → 元の画面
@@ -61,6 +64,20 @@ func main() {
 			lay = layoutOf(timer.mode)
 			fire = newScene(lay, logs)
 			fmt.Print("\x1b[48;2;0;0;0m\x1b[2J")
+		}
+
+		// 押されたキーがあれば受け取る
+		select {
+		case key := <-keys:
+			switch key {
+			case 'q', ctrlC: // raw モードでは、Ctrl+C もただの文字として届く
+				stop()
+			case 'w':
+				*style = nextWood(*style)
+				logs = woodStyles[*style]
+				fire.setWood(logs)
+			}
+		default:
 		}
 
 		// 新しい使用率が届いていれば受け取る。default があるので、なければ待たずに進む

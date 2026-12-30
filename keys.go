@@ -1,0 +1,43 @@
+package main
+
+import (
+	"os"
+
+	"golang.org/x/term"
+)
+
+const ctrlC = 3 // Ctrl+C を押したときに届く文字
+
+// watchKeys は、押されたキーを1つずつチャネルに流す。
+//
+// ふつうのターミナルは Enter を押すまで入力を渡さないので、すぐ届く設定（raw モード）に変える。
+// 終わるときは、返した restore を必ず呼んで元に戻す。
+// 入力がターミナルでないとき（パイプなど）は、何も流さない。
+func watchKeys() (keys <-chan byte, restore func()) {
+	fd := int(os.Stdin.Fd())
+	if !term.IsTerminal(fd) {
+		return nil, func() {}
+	}
+	old, err := term.MakeRaw(fd)
+	if err != nil {
+		return nil, func() {}
+	}
+
+	ch := make(chan byte)
+	go func() {
+		buf := make([]byte, 32)
+		for {
+			n, err := os.Stdin.Read(buf)
+			if err != nil {
+				return
+			}
+			// 矢印キーなどは、ESC から始まる数文字でまとめて届く。使わないので読み飛ばす
+			if n > 0 && buf[0] != 0x1b {
+				for _, key := range buf[:n] {
+					ch <- key
+				}
+			}
+		}
+	}()
+	return ch, func() { term.Restore(fd, old) }
+}
