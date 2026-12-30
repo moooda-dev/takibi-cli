@@ -11,23 +11,26 @@ const screenCols = 80
 
 // layout は、モードごとの焚き火の大きさと置き場所。
 type layout struct {
-	width, height int   // グリッドの大きさ（ピクセル）。縦は1文字で2ピクセル
-	row, col      int   // 左上の位置（文字、1始まり）
-	small, big    flame // メモリ使用率が低いとき・高いときの炎
+	width, height int     // グリッドの大きさ（ピクセル）。縦は1文字で2ピクセル
+	row, col      int     // 左上の位置（文字、1始まり）
+	woodSize      float64 // 薪の組みの高さ（ピクセル）
+	small, big    flame   // メモリ使用率が低いとき・高いときの炎
 }
 
 // 集中中：タイマーが主役。焚き火はその下に小さく置く。
 var focusLayout = layout{
 	width: 30, height: 26, row: 10, col: 26,
-	small: flame{width: 3, cooling: 0.030},
-	big:   flame{width: 6, cooling: 0.010},
+	woodSize: 8,
+	small:    flame{width: 3, cooling: 0.030},
+	big:      flame{width: 6, cooling: 0.010},
 }
 
 // 休憩中：焚き火を画面いっぱいに広げる。
 var restLayout = layout{
 	width: 80, height: 46, row: 1, col: 1,
-	small: flame{width: 6, cooling: 0.018},
-	big:   flame{width: 13, cooling: 0.005},
+	woodSize: 15,
+	small:    flame{width: 6, cooling: 0.018},
+	big:      flame{width: 13, cooling: 0.005},
 }
 
 // flameAt は、small と big の間の炎を作る。level は 0（small）〜 1（big）。

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -13,6 +14,14 @@ import (
 const fps = 24 // 1秒あたりのコマ数
 
 func main() {
+	style := flag.String("wood", "tipi", "薪の組み方（tipi: 円錐形、yagura: 井桁）")
+	flag.Parse()
+	logs, err := findWood(*style)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+
 	// Ctrl+C を受けても即死せず、ctx に「終わって」の印が付くようにする。
 	// こうしないと、下の defer が実行されずに終了してしまう。
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -28,6 +37,7 @@ func main() {
 	usageCh := watchMemory(ctx)
 	lay := layoutOf(timer.mode)
 	heat := newGrid(lay.width, lay.height)
+	wood := newWood(logs, lay.width, lay.height, lay.woodSize)
 
 	// ticker は、一定間隔で合図をくれる時計
 	ticker := time.NewTicker(time.Second / fps)
@@ -40,6 +50,7 @@ func main() {
 			// モードが変わったら画面を消し、新しい大きさで火をつけ直す
 			lay = layoutOf(timer.mode)
 			heat = newGrid(lay.width, lay.height)
+			wood = newWood(logs, lay.width, lay.height, lay.woodSize)
 			fmt.Print("\x1b[48;2;0;0;0m\x1b[2J")
 		}
 
@@ -52,7 +63,7 @@ func main() {
 		usage.update()
 
 		step(heat, lay.flameAt(usage.level()), frame)
-		out := render(heat, usage.redness(), lay.row, lay.col) + renderTimer(timer, now)
+		out := render(heat, wood, usage.redness(), lay.row, lay.col) + renderTimer(timer, now)
 		if timer.mode == focus {
 			out += renderStatus(usage)
 		}
