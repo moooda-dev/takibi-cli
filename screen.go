@@ -13,19 +13,29 @@ const screenCols = 80
 type layout struct {
 	width, height int   // グリッドの大きさ（ピクセル）。縦は1文字で2ピクセル
 	row, col      int   // 左上の位置（文字、1始まり）
-	flame         flame // 炎の形
+	small, big    flame // メモリ使用率が低いとき・高いときの炎
 }
 
 // 集中中：タイマーが主役。焚き火はその下に小さく置く。
 var focusLayout = layout{
 	width: 30, height: 26, row: 10, col: 26,
-	flame: flame{width: 4.5, cooling: 0.018},
+	small: flame{width: 3, cooling: 0.030},
+	big:   flame{width: 6, cooling: 0.010},
 }
 
 // 休憩中：焚き火を画面いっぱいに広げる。
 var restLayout = layout{
 	width: 80, height: 46, row: 1, col: 1,
-	flame: flame{width: 11, cooling: 0.009},
+	small: flame{width: 6, cooling: 0.018},
+	big:   flame{width: 13, cooling: 0.005},
+}
+
+// flameAt は、small と big の間の炎を作る。level は 0（small）〜 1（big）。
+func (l layout) flameAt(level float64) flame {
+	return flame{
+		width:   l.small.width + (l.big.width-l.small.width)*level,
+		cooling: l.small.cooling + (l.big.cooling-l.small.cooling)*level,
+	}
 }
 
 func layoutOf(m mode) layout {
@@ -83,6 +93,27 @@ func renderTimer(p *pomodoro, now time.Time) string {
 		fmt.Fprintf(&sb, "\x1b[%d;%dH%s", 6+i/2, (screenCols-cells)/2+1, line.String())
 	}
 	return sb.String()
+}
+
+// renderStatus は、一番下の行にメモリ使用率を描く。集中中だけ使う。
+func renderStatus(m *memory) string {
+	text, cells := "メモリ --%", 10 // 全角は1文字で2マス
+	color := "130;100;80"
+	if m.known {
+		// 切り捨てで表示する。「90%」と出たときには必ず警告も出ている
+		text = fmt.Sprintf("メモリ %d%%", int(m.smooth))
+		cells = 6 + len(text) - len("メモリ")
+	}
+	if m.warning() {
+		text += " 残りわずか"
+		cells += 11
+		color = "255;70;40"
+	}
+	// 前より短くなっても古い文字が残らないよう、左右を空白で埋める
+	left := (screenCols - cells) / 2
+	right := screenCols - cells - left
+	return fmt.Sprintf("\x1b[24;1H\x1b[48;2;0;0;0m\x1b[38;2;%sm%s%s%s",
+		color, strings.Repeat(" ", left), text, strings.Repeat(" ", right))
 }
 
 // halfBlock は、上半分・下半分を塗るかどうかに合う文字を返す。
