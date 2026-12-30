@@ -1,14 +1,14 @@
 package main
 
 const (
-	glowPower  = 0.75  // 光のにじみの明るさ
+	glowPower  = 1.0   // 光のにじみの明るさ
 	smokeBirth = 0.030 // 消えかけの炎から、1コマで生まれる煙の量
 	smokeStay  = 0.975 // 1コマごとに残る煙の割合。大きいほど長く漂う
 )
 
 var (
 	glowColor  = rgb{255, 105, 35}
-	smokeColor = rgb{74, 68, 66}
+	smokeColor = rgb{72, 60, 52}
 )
 
 // spreadLight は、炎の明るさを大きくぼかして、まわりの空気に広がる光を作る。
