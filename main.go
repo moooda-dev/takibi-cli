@@ -52,7 +52,11 @@ func main() {
 		usage.update()
 
 		step(heat, lay.flameAt(usage.level()), frame)
-		fmt.Print(render(heat, lay.row, lay.col) + renderTimer(timer, now))
+		out := render(heat, usage.redness(), lay.row, lay.col) + renderTimer(timer, now)
+		if timer.mode == focus {
+			out += renderStatus(usage)
+		}
+		fmt.Print(out)
 		<-ticker.C // 次の合図まで待つ
 	}
 }

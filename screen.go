@@ -95,6 +95,27 @@ func renderTimer(p *pomodoro, now time.Time) string {
 	return sb.String()
 }
 
+// renderStatus は、一番下の行にメモリ使用率を描く。集中中だけ使う。
+func renderStatus(m *memory) string {
+	text, cells := "メモリ --%", 10 // 全角は1文字で2マス
+	color := "130;100;80"
+	if m.known {
+		// 切り捨てで表示する。「90%」と出たときには必ず警告も出ている
+		text = fmt.Sprintf("メモリ %d%%", int(m.smooth))
+		cells = 6 + len(text) - len("メモリ")
+	}
+	if m.warning() {
+		text += " 残りわずか"
+		cells += 11
+		color = "255;70;40"
+	}
+	// 前より短くなっても古い文字が残らないよう、左右を空白で埋める
+	left := (screenCols - cells) / 2
+	right := screenCols - cells - left
+	return fmt.Sprintf("\x1b[24;1H\x1b[48;2;0;0;0m\x1b[38;2;%sm%s%s%s",
+		color, strings.Repeat(" ", left), text, strings.Repeat(" ", right))
+}
+
 // halfBlock は、上半分・下半分を塗るかどうかに合う文字を返す。
 func halfBlock(top, bottom bool) string {
 	switch {
