@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	keyHint  = ": コマンド入力   p モード切り替え   w 薪の切り替え   s 音   q 終了"
+	keyHint  = ": コマンド入力   p 鑑賞/ポモドーロ   w 薪の切り替え   s 音   q 終了"
 	helpText = "watch  pomodoro  focus 50  break 10  skip  firewood  sound  volume 50  quit"
 )
 
@@ -111,15 +111,6 @@ func (s *session) press(key byte, now time.Time) {
 
 // edit は、入力欄を開いているときのキーを処理する。
 func (s *session) edit(key byte, now time.Time) {
-	if s.question != nil && s.question.choices != "" && key != keyEsc {
-		// 選ぶだけの質問は、Enter を待たずに答えにする。ほかのキーは無視する
-		if strings.IndexByte(s.question.choices, key) >= 0 {
-			s.prompt.open = false
-			s.reply(string(rune(key)), now)
-		}
-		return
-	}
-
 	line, done := s.prompt.press(key)
 	switch {
 	case done && s.question != nil:
@@ -213,9 +204,9 @@ func (s *session) run(line string, now time.Time) (string, error) {
 // 長さが書かれていなければ、質問して聞く。
 func (s *session) setTime(m mode, label string, current time.Duration, arg string, now time.Time) (string, error) {
 	if arg == "" {
-		s.ask(timeQuestion(label, current, func(d time.Duration) {
-			message, _ := s.setTime(m, label, current, d.String(), time.Now())
-			s.prompt.say(message, false, time.Now(), messageTime)
+		s.ask(timeQuestion(label, current, func(d time.Duration, now time.Time) {
+			message, _ := s.setTime(m, label, current, d.String(), now)
+			s.prompt.say(message, false, now, messageTime)
 		}))
 		return "", nil
 	}

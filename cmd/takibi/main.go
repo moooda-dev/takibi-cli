@@ -14,7 +14,7 @@ import (
 const fps = 24 // 1秒あたりのコマ数
 
 func main() {
-	modeName := flag.String("mode", "", "watch（鑑賞）か pomodoro（省略すると、起動してから質問する）")
+	modeName := flag.String("mode", "", "watch（鑑賞）か pomodoro（省略すると watch。-focus か -break を付けると pomodoro）")
 	focusFor, restFor := focusTime, breakTime
 	flag.Func("focus", "集中の長さ。数字だけなら分、90s や 1h とも書ける（省略すると 25）", timeFlag(&focusFor))
 	flag.Func("break", "休憩の長さ。書き方は -focus と同じ（省略すると 5）", timeFlag(&restFor))
@@ -29,7 +29,10 @@ func main() {
 			*modeName = "pomodoro"
 		}
 	})
-	if *modeName != "" && *modeName != "watch" && *modeName != "pomodoro" {
+	if *modeName == "" {
+		*modeName = "watch"
+	}
+	if *modeName != "watch" && *modeName != "pomodoro" {
 		fmt.Fprintf(os.Stderr, "モード %q はありません（watch か pomodoro を指定してください）\n", *modeName)
 		os.Exit(2)
 	}
@@ -65,16 +68,13 @@ func main() {
 		wood:      wood,
 		soundPath: *soundPath,
 		showApps:  true,
-		watching:  true, // 質問に答えてもらうあいだは、焚き火だけを見せる
+		watching:  true,
 	}
 	s.relight()
-	switch {
-	case *modeName == "watch":
-		s.watch(time.Now())
-	case *modeName == "pomodoro" || keys == nil: // キーを受け取れないなら、質問できない
+	if *modeName == "pomodoro" {
 		s.startPomodoro(focusFor, restFor, time.Now())
-	default:
-		s.askMode(time.Now())
+	} else {
+		s.watch(time.Now())
 	}
 
 	// ticker は、一定間隔で合図をくれる時計
