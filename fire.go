@@ -7,10 +7,14 @@ import (
 
 // 炎の見た目を決めるつまみ。まずはここの数字を変えて遊ぶ。
 const (
-	edgeCool = 0.010 // 中心から離れるほど余分に失う熱。大きいほど先が細い炎
+	edgeCool = 0.008 // 中心から離れるほど余分に失う熱。大きいほど先が細い炎
 	linger   = 0.25  // 前のコマの熱を残す割合（0〜1）。大きいほどなめらかで、ゆっくり昇る
 	flicker  = 0.5   // 火元の明滅の強さ（0〜1）
+	tear     = 0.16  // 冷たいむらが炎を裂く強さ。大きいほど舌が分かれ、先端がちぎれる
 )
+
+// riseSpeed は、熱が1コマで昇る段数。前のコマの熱を残すぶん、1段より遅くなる。
+const riseSpeed = 1 - linger
 
 // flame は、炎の大きさを決めるつまみ。モードごとの値は screen.go にあり、メモリ使用率で変わる。
 type flame struct {
@@ -36,11 +40,11 @@ func newGrid(w, h int) [][]float64 {
 func step(heat [][]float64, f flame, air *wind) {
 	air.blow()
 	rise(heat, f, air)
-	ignite(heat, f)
+	ignite(heat, f, air)
 }
 
 // ignite は、一番下の段にランダムな熱を置く。ここが火元。
-func ignite(heat [][]float64, f flame) {
+func ignite(heat [][]float64, f flame, air *wind) {
 	bottom := heat[len(heat)-1]
 	center := float64(len(bottom)-1) / 2
 
@@ -49,7 +53,10 @@ func ignite(heat [][]float64, f flame) {
 		d := (float64(x) - center) / f.width
 		mountain := math.Exp(-d * d)
 
-		bottom[x] = mountain * (1 - flicker*rand.Float64())
+		// 火元の強いところが、ゆっくり移り変わる
+		mountain *= 0.6 + 0.6*noise(float64(x)/f.width*2, air.time*0.05)
+
+		bottom[x] = min(mountain, 1) * (1 - flicker*rand.Float64())
 	}
 }
 
@@ -64,7 +71,8 @@ func rise(heat [][]float64, f flame, air *wind) {
 	for y := 0; y < h-1; y++ {
 		below := heat[y+1]
 
-		side := air.at(y) // この段に吹く横風
+		side := air.at(y)                             // この段に吹く横風
+		climb := min(float64(h-1-y)/(f.width*1.5), 1) // 根元では裂けず、昇るほど裂けやすい
 
 		for x := 0; x < w; x++ {
 			// 風と乱れのぶんだけずれた、下の段の位置
@@ -80,6 +88,11 @@ func rise(heat [][]float64, f flame, air *wind) {
 			// 冷ます。中心から遠いほど早く冷める
 			distance := math.Abs(float64(x)-center) / f.width
 			value -= (f.cooling + edgeCool*distance) * air.loss * 2 * rand.Float64()
+
+			// 冷たいむらのところは、さらに冷ます。むらは炎と同じ速さで昇るので、
+			// 同じところが冷え続けて裂け目になり、やがて先端がちぎれる
+			cold := noise(float64(x)/f.width*1.8, (float64(y)+air.time*riseSpeed)/f.width*0.9)
+			value -= tear * max(cold-0.55, 0) * climb
 
 			heat[y][x] = max(value, 0)
 		}

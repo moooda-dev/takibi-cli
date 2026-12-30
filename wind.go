@@ -35,6 +35,7 @@ func (w *wander) next(shortest, longest int, ease float64) float64 {
 type wind struct {
 	lean, curl, breath wander
 
+	time   float64   // 始まってからのコマ数
 	column []float64 // 段ごとのうねり。添字はグリッドの y と同じ
 	push   float64   // いまの傾き
 	loss   float64   // 熱の失いやすさの倍率。1 より小さいと炎が伸びる
@@ -47,6 +48,7 @@ func newWind(h int) *wind {
 
 // blow は、風を1コマ進める。
 func (w *wind) blow() {
+	w.time++
 	w.push = leanPower * w.lean.next(12, 90, 0.07)
 	w.loss = 1 + breathPower*w.breath.next(5, 40, 0.15)
 
