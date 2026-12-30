@@ -45,14 +45,16 @@ func colorOf(heat float64) rgb {
 
 // render は、グリッドを1フレーム分の文字列にする。
 //
+// row, col は描き始める左上の位置（文字、1始まり）。
+//
 // ▀ は「上半分だけ塗られた文字」。文字色が上半分、背景色が下半分の色になるので、
 // 1文字で縦2ピクセルを描ける。そのため y は2つずつ進む。
-func render(heat [][]float64) string {
+func render(heat [][]float64, row, col int) string {
 	var sb strings.Builder // 文字列を少しずつ組み立てる道具
 
 	for y := 0; y+1 < len(heat); y += 2 {
-		// カーソルを y/2+1 行目の先頭へ。画面は消さずに上書きするのでちらつかない
-		fmt.Fprintf(&sb, "\x1b[%d;1H", y/2+1)
+		// カーソルをこの行の描き始めへ。画面は消さずに上書きするのでちらつかない
+		fmt.Fprintf(&sb, "\x1b[%d;%dH", row+y/2, col)
 
 		for x := range heat[y] {
 			top := colorOf(heat[y][x])

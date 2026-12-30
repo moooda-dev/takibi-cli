@@ -1,0 +1,99 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// 画面の大きさは固定。標準的な 80×24 のターミナルに収まるようにする。
+const screenCols = 80
+
+// layout は、モードごとの焚き火の大きさと置き場所。
+type layout struct {
+	width, height int   // グリッドの大きさ（ピクセル）。縦は1文字で2ピクセル
+	row, col      int   // 左上の位置（文字、1始まり）
+	flame         flame // 炎の形
+}
+
+// 集中中：タイマーが主役。焚き火はその下に小さく置く。
+var focusLayout = layout{
+	width: 30, height: 26, row: 10, col: 26,
+	flame: flame{width: 4.5, cooling: 0.018},
+}
+
+// 休憩中：焚き火を画面いっぱいに広げる。
+var restLayout = layout{
+	width: 80, height: 46, row: 1, col: 1,
+	flame: flame{width: 11, cooling: 0.009},
+}
+
+func layoutOf(m mode) layout {
+	if m == focus {
+		return focusLayout
+	}
+	return restLayout
+}
+
+// digits は、集中中のタイマー用の文字。# のところを塗る。
+var digits = map[rune][5]string{
+	'0': {"###", "# #", "# #", "# #", "###"},
+	'1': {" # ", "## ", " # ", " # ", "###"},
+	'2': {"###", "  #", "###", "#  ", "###"},
+	'3': {"###", "  #", "###", "  #", "###"},
+	'4': {"# #", "# #", "###", "  #", "  #"},
+	'5': {"###", "#  ", "###", "  #", "###"},
+	'6': {"###", "#  ", "###", "# #", "###"},
+	'7': {"###", "  #", "  #", "  #", "  #"},
+	'8': {"###", "# #", "###", "# #", "###"},
+	'9': {"###", "# #", "###", "  #", "###"},
+	':': {" ", "#", " ", "#", " "},
+}
+
+// renderTimer は、残り時間を描く。集中中は炎の上に、休憩中は一番下の行に控えめに。
+func renderTimer(p *pomodoro, now time.Time) string {
+	clock := p.clock(now)
+	var sb strings.Builder
+
+	if p.mode == rest {
+		text := "休憩 " + clock // 全角2文字は4マスなので、幅は合わせて10マス
+		fmt.Fprintf(&sb, "\x1b[24;%dH\x1b[48;2;0;0;0m\x1b[38;2;130;100;80m%s", (screenCols-10)/2+1, text)
+		return sb.String()
+	}
+
+	fmt.Fprintf(&sb, "\x1b[4;%dH\x1b[48;2;0;0;0m\x1b[38;2;170;130;100m集中", (screenCols-4)/2+1)
+	sb.WriteString("\x1b[38;2;255;200;130m")
+
+	// 炎と同じく1文字で縦2ピクセル描くので、5段の数字が3行に収まる
+	for i := 0; i < 5; i += 2 {
+		var line strings.Builder
+		cells := 0
+		for n, c := range clock {
+			if n > 0 {
+				line.WriteString(" ")
+				cells++
+			}
+			for x := range digits[c][i] {
+				top := digits[c][i][x] == '#'
+				bottom := i+1 < 5 && digits[c][i+1][x] == '#'
+				line.WriteString(halfBlock(top, bottom))
+				cells++
+			}
+		}
+		fmt.Fprintf(&sb, "\x1b[%d;%dH%s", 6+i/2, (screenCols-cells)/2+1, line.String())
+	}
+	return sb.String()
+}
+
+// halfBlock は、上半分・下半分を塗るかどうかに合う文字を返す。
+func halfBlock(top, bottom bool) string {
+	switch {
+	case top && bottom:
+		return "█"
+	case top:
+		return "▀"
+	case bottom:
+		return "▄"
+	}
+	return " "
+}
