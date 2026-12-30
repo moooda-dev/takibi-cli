@@ -69,9 +69,7 @@ func renderTimer(p *pomodoro, now time.Time) string {
 	var sb strings.Builder
 
 	if p.mode == rest {
-		text := "休憩 " + clock
-		fmt.Fprintf(&sb, "\x1b[24;%dH\x1b[48;2;0;0;0m\x1b[38;2;130;100;80m%s", (screenCols-cells(text))/2+1, text)
-		return sb.String()
+		return bottomLine("休憩 "+clock, "130;100;80")
 	}
 
 	fmt.Fprintf(&sb, "\x1b[4;%dH\x1b[48;2;0;0;0m\x1b[38;2;170;130;100m集中", (screenCols-4)/2+1)
@@ -120,8 +118,13 @@ func renderStatus(m *memory, apps []app) string {
 		separator = " / "
 	}
 
-	// 前より短くなっても古い文字が残らないよう、左右を空白で埋める
-	space := screenCols - cells(text)
+	return bottomLine(text, color)
+}
+
+// bottomLine は、一番下の行の中央に text を描く。
+// 前より短くなっても古い文字が残らないよう、左右を空白で埋める。
+func bottomLine(text, color string) string {
+	space := max(screenCols-cells(text), 0)
 	left := space / 2
 	return fmt.Sprintf("\x1b[24;1H\x1b[48;2;0;0;0m\x1b[38;2;%sm%s%s%s",
 		color, strings.Repeat(" ", left), text, strings.Repeat(" ", space-left))
