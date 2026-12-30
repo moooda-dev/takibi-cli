@@ -54,7 +54,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"focus", "focus abc", "break -1", "firewood log", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"focus abc", "break -1", "firewood log", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {
@@ -98,7 +98,8 @@ func TestPromptFitsScreen(t *testing.T) {
 		s.press('a', now)
 	}
 	text, _, _ := s.prompt.line(now)
-	for _, line := range []string{keyHint, helpText, text} {
+	questions := []string{timeQuestion("集中", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
+	for _, line := range append(questions, keyHint, helpText, text) {
 		if cells(line) > screenCols {
 			t.Errorf("幅が %d: %s", cells(line), line)
 		}
@@ -106,5 +107,61 @@ func TestPromptFitsScreen(t *testing.T) {
 	typeKeys(s, "\r", now) // 長いエラーも収まる
 	if text, _, _ := s.prompt.line(now); cells(text) > screenCols {
 		t.Errorf("エラーの幅が %d", cells(text))
+	}
+}
+
+// 起動時の質問に答えると、その長さでポモドーロが始まること。
+func TestStartupQuestions(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct {
+		keys        string
+		watching    bool
+		focus, rest time.Duration
+	}{
+		{"1", true, focusTime, breakTime},
+		{"x2\r\r", false, focusTime, breakTime}, // Enter だけなら、もとの長さ
+		{"250\r10\r", false, 50 * time.Minute, 10 * time.Minute},
+		{"2abc\r0\r90s\r\r", false, 90 * time.Second, breakTime}, // 間違えたら聞き直す
+		{"\x1b", true, focusTime, breakTime},
+		{"250\r\x1b", true, focusTime, breakTime}, // 途中でやめたら、何も変えない
+	} {
+		s := newTestSession(now)
+		s.watching = true
+		s.askMode(now)
+		typeKeys(s, c.keys, now)
+		if s.watching != c.watching || s.timer.focusFor != c.focus || s.timer.restFor != c.rest || s.prompt.open {
+			t.Errorf("%q: 鑑賞=%v 集中=%v 休憩=%v 入力欄=%v", c.keys, s.watching, s.timer.focusFor, s.timer.restFor, s.prompt.open)
+		}
+	}
+}
+
+// 鑑賞中はタイマーが進まず、ポモドーロに戻すと最初から数えること。
+func TestSwitchModes(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, "p", now)
+	if s.mode() != watching || s.fire.lay != restLayout {
+		t.Fatal("鑑賞モードにならない")
+	}
+	later := now.Add(2 * focusTime)
+	s.update(later)
+	if s.timer.mode != focus {
+		t.Error("鑑賞中にタイマーが進んだ")
+	}
+	typeKeys(s, ":skip\r", later)
+	if !s.prompt.failed {
+		t.Error("鑑賞中の skip がエラーにならない")
+	}
+	typeKeys(s, "p30\r\r", now)
+	if s.mode() != focus || s.timer.focusFor != 30*time.Minute || s.fire.lay != focusLayout {
+		t.Error("ポモドーロが始まらない")
+	}
+	typeKeys(s, ":focus\r45\r", now) // 長さを書かなければ質問する
+	if s.timer.focusFor != 45*time.Minute {
+		t.Errorf("質問で長さが変わらない: %v", s.timer.focusFor)
+	}
+	typeKeys(s, ":watch\r", now)
+	if !s.watching {
+		t.Error("watch で鑑賞モードにならない")
 	}
 }

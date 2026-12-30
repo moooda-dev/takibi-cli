@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	keyHint  = ": コマンド入力   w 薪の切り替え   m 内訳の表示   q 終了"
-	helpText = "focus 50 / break 10 / skip / firewood / volume 50 / memory off / quit"
+	keyHint  = ": コマンド入力   p モード切り替え   w 薪の切り替え   q 終了"
+	helpText = "watch / pomodoro / focus 50 / break 10 / skip / firewood / volume 50 / quit"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -21,6 +21,10 @@ type session struct {
 	sound  *sound
 	prompt prompt
 
+	watching bool      // 鑑賞モードなら true。タイマーは止まっている
+	question *question // 答えを待っている質問。なければ nil
+	cleared  bool      // 画面を消してから描くべきなら true
+
 	wood      string // 薪の組み方の名前
 	soundPath string // -sound で指定された音源
 	apps      []app  // メモリを多く使っているアプリ
@@ -28,9 +32,45 @@ type session struct {
 	quit      bool
 }
 
+// mode は、いまのモードを返す。
+func (s *session) mode() mode {
+	if s.watching {
+		return watching
+	}
+	return s.timer.mode
+}
+
 // relight は、いまのモードの大きさで火をつけ直す。
 func (s *session) relight() {
-	s.fire = newScene(layoutOf(s.timer.mode), woodStyles[s.wood])
+	s.fire = newScene(layoutOf(s.mode()), woodStyles[s.wood])
+	s.cleared = true // 前のモードの表示が残らないようにする
+}
+
+// update は、1コマ進める。
+func (s *session) update(now time.Time) {
+	if !s.watching && s.timer.update(now) {
+		s.relight()
+	}
+	s.usage.update()
+	s.fire.update(s.usage.level())
+	s.sound.update(s.mode(), s.usage.level())
+}
+
+// watch は、鑑賞モードにする。
+func (s *session) watch(now time.Time) {
+	if !s.watching {
+		s.watching = true
+		s.relight()
+	}
+	s.prompt.say(keyHint, false, now, 2*messageTime)
+}
+
+// startPomodoro は、集中からポモドーロを始める。
+func (s *session) startPomodoro(focusFor, restFor time.Duration, now time.Time) {
+	s.watching = false
+	s.timer = newPomodoro(now, focusFor, restFor)
+	s.relight()
+	s.prompt.say(keyHint, false, now, 2*messageTime)
 }
 
 // setWood は、薪の組み方を変える。
@@ -46,20 +86,47 @@ func (s *session) press(key byte, now time.Time) {
 		return
 	}
 	if s.prompt.open {
-		if line, done := s.prompt.press(key); done {
-			s.enter(line, now)
-		}
+		s.edit(key, now)
 		return
 	}
 	switch key {
 	case ':', '/':
 		s.prompt.start()
+	case 'p':
+		if s.watching {
+			s.askTimes()
+		} else {
+			s.watch(now)
+		}
 	case 'w':
 		s.setWood(nextWood(s.wood))
 	case 'm':
 		s.showApps = !s.showApps
 	case 'q':
 		s.quit = true
+	}
+}
+
+// edit は、入力欄を開いているときのキーを処理する。
+func (s *session) edit(key byte, now time.Time) {
+	if s.question != nil && s.question.choices != "" && key != keyEsc {
+		// 選ぶだけの質問は、Enter を待たずに答えにする。ほかのキーは無視する
+		if strings.IndexByte(s.question.choices, key) >= 0 {
+			s.prompt.open = false
+			s.reply(string(rune(key)), now)
+		}
+		return
+	}
+
+	line, done := s.prompt.press(key)
+	switch {
+	case done && s.question != nil:
+		s.reply(line, now)
+	case done:
+		s.enter(line, now)
+	case !s.prompt.open: // Esc で取り消した
+		s.question = nil
+		s.prompt.say(keyHint, false, now, messageTime)
 	}
 }
 
@@ -70,6 +137,7 @@ func (s *session) enter(line string, now time.Time) {
 	}
 	message, err := s.run(line, now)
 	switch {
+	case err == nil && message == "": // 質問や案内が、もう出ている
 	case err != nil:
 		s.prompt.say(shorten(err.Error(), screenCols), true, now, messageTime)
 	case message == helpText:
@@ -86,10 +154,19 @@ func (s *session) run(line string, now time.Time) (string, error) {
 
 	switch strings.ToLower(name) {
 	case "focus", "f":
-		return s.setTime(focus, "集中", arg, now)
+		return s.setTime(focus, "集中", s.timer.focusFor, arg, now)
 	case "break", "b":
-		return s.setTime(rest, "休憩", arg, now)
+		return s.setTime(rest, "休憩", s.timer.restFor, arg, now)
+	case "watch", "w":
+		s.watch(now)
+		return "", nil
+	case "pomodoro", "p":
+		s.askTimes()
+		return "", nil
 	case "skip", "s":
+		if s.watching {
+			return "", errors.New("鑑賞モードでは使えません（pomodoro で始められます）")
+		}
 		s.timer.endsAt = now
 		return "次へ進みました", nil
 	case "firewood", "wood":
@@ -129,15 +206,23 @@ func (s *session) run(line string, now time.Time) (string, error) {
 }
 
 // setTime は、集中か休憩の長さを変える。いまそのモードなら、新しい長さで数え直す。
-func (s *session) setTime(m mode, label, arg string, now time.Time) (string, error) {
+// 長さが書かれていなければ、質問して聞く。
+func (s *session) setTime(m mode, label string, current time.Duration, arg string, now time.Time) (string, error) {
+	if arg == "" {
+		s.ask(timeQuestion(label, current, func(d time.Duration) {
+			message, _ := s.setTime(m, label, current, d.String(), time.Now())
+			s.prompt.say(message, false, time.Now(), messageTime)
+		}))
+		return "", nil
+	}
 	d, err := parseTime(arg)
 	if err != nil {
 		return "", err
 	}
-	if s.timer.setLength(m, d, now) {
-		return fmt.Sprintf("%sを %s にして、数え直します", label, s.timer.clock(now)), nil
+	if s.timer.setLength(m, d, now) && !s.watching {
+		return fmt.Sprintf("%sを%sにして、数え直します", label, spell(d)), nil
 	}
-	return fmt.Sprintf("次の%sから変わります", label), nil
+	return fmt.Sprintf("次の%sから%sにします", label, spell(d)), nil
 }
 
 // setVolume は、音量を変える。まだ音を流していなければ、ここで流し始める。
@@ -164,13 +249,24 @@ func (s *session) setVolume(arg string) (string, error) {
 // render は、画面全体を1フレーム分の文字列にする。
 func (s *session) render(now time.Time) string {
 	lay := s.fire.lay
-	out := render(s.fire.paint(s.usage.redness()), lay.row, lay.col) + renderTimer(s.timer, now)
+	out := ""
+	if s.cleared {
+		out = "\x1b[48;2;0;0;0m\x1b[2J"
+		s.cleared = false
+	}
+	out += render(s.fire.paint(s.usage.redness()), lay.row, lay.col)
+	if !s.watching {
+		out += renderTimer(s.timer, now)
+	}
 
 	// 入力欄や結果があるときは、一番下の行をゆずる
 	if text, color, ok := s.prompt.line(now); ok {
 		return out + bottomLine(text, color)
 	}
-	if s.timer.mode == focus {
+	switch s.mode() {
+	case watching: // 焚き火だけを見せる
+		out += bottomLine("", "0;0;0")
+	case focus:
 		apps := s.apps
 		if !s.showApps {
 			apps = nil
