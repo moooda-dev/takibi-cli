@@ -17,9 +17,18 @@
 [Go](https://go.dev/dl/) 1.26 以上が必要です。
 
 ```sh
+go install github.com/moooda-dev/takibi-cli/cmd/takibi@latest
+takibi
+```
+
+`takibi` が見つからないと出たら、`~/go/bin` を PATH に加えてください。
+
+ソースコードから動かすとき:
+
+```sh
 git clone https://github.com/moooda-dev/takibi-cli.git
 cd takibi-cli
-go run .
+go run ./cmd/takibi
 ```
 
 ### キー操作
@@ -66,7 +75,7 @@ go run .
 | `-sound` | 焚き火の音に使う mp3 ファイル | `~/.config/takibi/fire.mp3` |
 
 ```sh
-go run . -focus 50 -break 10 -wood yagura
+takibi -focus 50 -break 10 -wood yagura
 ```
 
 ## 焚き火の音
@@ -84,7 +93,7 @@ cp 用意した音源.mp3 ~/.config/takibi/fire.mp3
 
 ## 見た目を変える
 
-ソースコードの上のほうにある数字を変えると、炎の様子が変わります。
+`cmd/takibi` のソースコードの、上のほうにある数字を変えると、炎の様子が変わります。
 
 | ファイル | 変えられるもの |
 |---|---|
