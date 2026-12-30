@@ -1,5 +1,7 @@
 # takibi-cli
 
+[![バージョン](https://img.shields.io/github/v/tag/moooda-dev/takibi-cli?label=version&color=orange)](https://github.com/moooda-dev/takibi-cli/tags)
+
 ターミナルで焚き火を燃やす、ポモドーロタイマー。
 
 ![鑑賞モード。星空の下の焚き火](docs/watch.gif)
