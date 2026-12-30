@@ -49,6 +49,9 @@ func main() {
 	timer := newPomodoro(time.Now(), focusFor, restFor)
 	usage := newMemory()
 	usageCh := watchMemory(ctx)
+	var apps []app // メモリを多く使っているアプリ
+	appsCh := watchApps(ctx)
+	showApps := true
 	lay := layoutOf(timer.mode)
 	fire := newScene(lay, logs)
 
@@ -76,6 +79,8 @@ func main() {
 				*style = nextWood(*style)
 				logs = woodStyles[*style]
 				fire.setWood(logs)
+			case 'm':
+				showApps = !showApps
 			}
 		default:
 		}
@@ -86,13 +91,21 @@ func main() {
 			usage.set(u)
 		default:
 		}
+		select {
+		case apps = <-appsCh:
+		default:
+		}
 		usage.update()
 
 		fire.update(usage.level())
 		fireSound.update(timer.mode, usage.level())
 		out := render(fire.paint(usage.redness()), lay.row, lay.col) + renderTimer(timer, now)
 		if timer.mode == focus {
-			out += renderStatus(usage)
+			if showApps {
+				out += renderStatus(usage, apps)
+			} else {
+				out += renderStatus(usage, nil)
+			}
 		}
 		fmt.Print(out)
 		<-ticker.C // 次の合図まで待つ

@@ -70,8 +70,7 @@ func renderTimer(p *pomodoro, now time.Time) string {
 
 	if p.mode == rest {
 		text := "休憩 " + clock
-		cells := 5 + len(clock) // 全角の「休憩」が4マス、空白が1マス
-		fmt.Fprintf(&sb, "\x1b[24;%dH\x1b[48;2;0;0;0m\x1b[38;2;130;100;80m%s", (screenCols-cells)/2+1, text)
+		fmt.Fprintf(&sb, "\x1b[24;%dH\x1b[48;2;0;0;0m\x1b[38;2;130;100;80m%s", (screenCols-cells(text))/2+1, text)
 		return sb.String()
 	}
 
@@ -81,43 +80,51 @@ func renderTimer(p *pomodoro, now time.Time) string {
 	// 炎と同じく1文字で縦2ピクセル描くので、5段の数字が3行に収まる
 	for i := 0; i < 5; i += 2 {
 		var line strings.Builder
-		cells := 0
+		width := 0
 		for n, c := range clock {
 			if n > 0 {
 				line.WriteString(" ")
-				cells++
+				width++
 			}
 			for x := range digits[c][i] {
 				top := digits[c][i][x] == '#'
 				bottom := i+1 < 5 && digits[c][i+1][x] == '#'
 				line.WriteString(halfBlock(top, bottom))
-				cells++
+				width++
 			}
 		}
-		fmt.Fprintf(&sb, "\x1b[%d;%dH%s", 6+i/2, (screenCols-cells)/2+1, line.String())
+		fmt.Fprintf(&sb, "\x1b[%d;%dH%s", 6+i/2, (screenCols-width)/2+1, line.String())
 	}
 	return sb.String()
 }
 
-// renderStatus は、一番下の行にメモリ使用率を描く。集中中だけ使う。
-func renderStatus(m *memory) string {
-	text, cells := "メモリ --%", 10 // 全角は1文字で2マス
-	color := "130;100;80"
+// renderStatus は、一番下の行にメモリ使用率と、その内訳を描く。集中中だけ使う。
+func renderStatus(m *memory, apps []app) string {
+	text, color := "メモリ --%", "130;100;80"
 	if m.known {
 		// 切り捨てで表示する。「90%」と出たときには必ず警告も出ている
 		text = fmt.Sprintf("メモリ %d%%", int(m.smooth))
-		cells = 6 + len(text) - len("メモリ")
 	}
 	if m.warning() {
 		text += " 残りわずか"
-		cells += 11
 		color = "255;70;40"
 	}
+	// 内訳は、画面の幅に入るところまで足す
+	separator := "｜"
+	for _, a := range apps {
+		more := separator + a.label()
+		if cells(text+more) > screenCols {
+			break
+		}
+		text += more
+		separator = " / "
+	}
+
 	// 前より短くなっても古い文字が残らないよう、左右を空白で埋める
-	left := (screenCols - cells) / 2
-	right := screenCols - cells - left
+	space := screenCols - cells(text)
+	left := space / 2
 	return fmt.Sprintf("\x1b[24;1H\x1b[48;2;0;0;0m\x1b[38;2;%sm%s%s%s",
-		color, strings.Repeat(" ", left), text, strings.Repeat(" ", right))
+		color, strings.Repeat(" ", left), text, strings.Repeat(" ", space-left))
 }
 
 // halfBlock は、上半分・下半分を塗るかどうかに合う文字を返す。

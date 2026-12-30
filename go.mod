@@ -4,13 +4,13 @@ go 1.26.0
 
 require (
 	github.com/ebitengine/oto/v3 v3.5.1
+	github.com/ebitengine/purego v0.11.3
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/shirou/gopsutil/v4 v4.26.11
 	golang.org/x/term v0.49.0
 )
 
 require (
-	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-ole/go-ole v1.2.6 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/lufia/plan9stats v0.0.0-20211012122336-39d0f177ccd0 // indirect
