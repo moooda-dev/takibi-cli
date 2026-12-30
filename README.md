@@ -1,6 +1,8 @@
 # takibi-cli
 
-[![バージョン](https://img.shields.io/github/v/tag/moooda-dev/takibi-cli?label=version&color=orange)](https://github.com/moooda-dev/takibi-cli/tags)
+[![バージョン](https://img.shields.io/github/v/tag/moooda-dev/takibi-cli?label=version&color=orange)](https://github.com/moooda-dev/takibi-cli/releases)
+[![Go のバージョン](https://img.shields.io/github/go-mod/go-version/moooda-dev/takibi-cli)](go.mod)
+[![ライセンス](https://img.shields.io/github/license/moooda-dev/takibi-cli?color=blue)](LICENSE)
 
 ターミナルで焚き火を燃やす、ポモドーロタイマー。
 
