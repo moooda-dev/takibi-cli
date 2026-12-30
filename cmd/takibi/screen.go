@@ -25,7 +25,7 @@ var focusLayout = layout{
 	big:      flame{width: 5.2, cooling: 0.019},
 }
 
-// 休憩中：焚き火を画面いっぱいに広げる。
+// 休憩中と鑑賞モード：焚き火を画面いっぱいに広げる。
 var restLayout = layout{
 	width: 80, height: 46, row: 1, col: 1,
 	woodSize: 17,

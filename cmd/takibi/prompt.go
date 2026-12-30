@@ -1,8 +1,6 @@
 package main
 
-import (
-	"time"
-)
+import "time"
 
 const (
 	keyEnter     = '\r'
@@ -11,23 +9,23 @@ const (
 	keyCtrlH     = 0x08 // Backspace がこちらで届くターミナルもある
 	keyCtrlU     = 0x15 // 入力を全部消す
 
-	maxInput    = 60              // 入力できる文字数
 	messageTime = 4 * time.Second // 結果を表示しておく長さ
 )
 
 // prompt は、一番下の行に出る入力欄と、その結果の表示。
 type prompt struct {
-	open bool
-	text string
+	open  bool
+	label string // 入力欄の前に出す文字
+	text  string
 
 	message string
-	failed  bool // message がエラーなら true
+	failed  bool // message や label がエラーなら true
 	until   time.Time
 }
 
 // start は、入力欄を開く。
 func (p *prompt) start() {
-	p.open, p.text, p.message = true, "", ""
+	p.open, p.label, p.text, p.message, p.failed = true, ": ", "", "", false
 }
 
 // say は、しばらくのあいだ message を表示する。
@@ -45,14 +43,12 @@ func (p *prompt) press(key byte) (string, bool) {
 	case key == keyEsc:
 		p.open = false
 	case key == keyBackspace || key == keyCtrlH:
-		if p.text == "" {
-			p.open = false // 空のときに消そうとしたら閉じる
-		} else {
+		if p.text != "" {
 			p.text = p.text[:len(p.text)-1]
 		}
 	case key == keyCtrlU:
 		p.text = ""
-	case key >= ' ' && key < 0x7f && len(p.text) < maxInput:
+	case key >= ' ' && key < 0x7f && cells(p.label+p.text)+2 <= screenCols: // 打つ文字とカーソルのぶん
 		p.text += string(rune(key)) // 使うのは半角の英数字と記号だけ
 	}
 	return "", false
@@ -61,8 +57,10 @@ func (p *prompt) press(key byte) (string, bool) {
 // line は、一番下の行に出す文字と色を返す。出すものがなければ ok は false。
 func (p *prompt) line(now time.Time) (text, color string, ok bool) {
 	switch {
+	case p.open && p.failed:
+		return p.label + p.text + "█", "255;110;70", true
 	case p.open:
-		return ": " + p.text + "█", "255;200;130", true
+		return p.label + p.text + "█", "255;200;130", true
 	case p.message == "" || !now.Before(p.until):
 		return "", "", false
 	case p.failed:

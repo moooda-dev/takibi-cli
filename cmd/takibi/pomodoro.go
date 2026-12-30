@@ -17,11 +17,12 @@ const (
 type mode int
 
 const (
-	focus mode = iota // 0
-	rest              // 1（break は Go の予約語なので使えない）
+	focus    mode = iota // 0
+	rest                 // 1（break は Go の予約語なので使えない）
+	watching             // 2。タイマーを使わない鑑賞モード
 )
 
-// pomodoro は、いまのモードと、それが終わる時刻を持つ。
+// pomodoro は、集中と休憩のどちらかと、それが終わる時刻を持つ。
 //
 // 残り時間を毎コマ減らすのではなく、終わる時刻から逆算する。
 // こうすると、コマ落ちしてもタイマーがずれない。
