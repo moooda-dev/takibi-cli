@@ -34,6 +34,11 @@ func newScene(lay layout, logs []log) *scene {
 	}
 }
 
+// setWood は、火をつけたまま薪を組み替える。
+func (s *scene) setWood(logs []log) {
+	s.wood = newWood(logs, s.lay.width, s.lay.height, s.lay.woodSize)
+}
+
 // update は、焚き火を1コマ進める。level は炎の大きさ（0〜1）。
 func (s *scene) update(level float64) {
 	s.level = level
