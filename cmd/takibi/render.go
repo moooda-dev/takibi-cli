@@ -64,9 +64,11 @@ func background(transparent bool) string {
 
 // render は、絵を1フレーム分の文字列にする。row, col は描き始める左上の位置（文字、1始まり）。
 //
+// marks は、絵の代わりに文字を置くマス（星）。なければ nil でよい。
+//
 // ▀ は「上半分だけ塗られた文字」。文字色が上半分、背景色が下半分の色になるので、
 // 1文字で縦2ピクセルを描ける。そのため y は2つずつ進む。
-func render(canvas [][]rgb, row, col int) string {
+func render(canvas [][]rgb, marks map[[2]int]glyph, row, col int) string {
 	var sb strings.Builder // 文字列を少しずつ組み立てる道具
 
 	for y := 0; y+1 < len(canvas); y += 2 {
@@ -75,6 +77,15 @@ func render(canvas [][]rgb, row, col int) string {
 
 		for x := range canvas[y] {
 			top, bottom := canvas[y][x], canvas[y+1][x]
+
+			if g, ok := marks[[2]int{y / 2, x}]; ok {
+				bg := "\x1b[49m"
+				if bottom != unpainted {
+					bg = fmt.Sprintf("\x1b[48;2;%.0f;%.0f;%.0fm", bottom.r, bottom.g, bottom.b)
+				}
+				fmt.Fprintf(&sb, "%s\x1b[38;2;%.0f;%.0f;%.0fm%c", bg, g.color.r, g.color.g, g.color.b, g.mark)
+				continue
+			}
 
 			// 38;2;R;G;B が文字色、48;2;R;G;B が背景色、49 が背景色の指定なし
 			switch {

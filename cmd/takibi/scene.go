@@ -10,6 +10,7 @@ type scene struct {
 	smoke  [][]float64
 	glow   [][]float64 // 炎のまわりに広がる光
 	work   [][]float64 // ぼかしの計算用
+	sky    *sky        // 星空。鑑賞モードでなければ nil
 	coals  []coal
 	sparks []spark
 
@@ -43,6 +44,9 @@ func (s *scene) setWood(logs []log) {
 func (s *scene) update(level float64) {
 	s.level = level
 	burn(s.heat, s.lay.flameAt(level), s.air, s.flow)
+	if s.sky != nil {
+		s.sky.update()
+	}
 	drift(s.smoke, s.heat, s.flow)
 	spreadLight(s.glow, s.work, s.heat)
 	smolder(s.coals, level)
@@ -85,6 +89,10 @@ func (s *scene) paint(redness float64, transparent bool) [][]rgb {
 		}
 	}
 
+	if s.sky != nil {
+		s.sky.drawMeteor(canvas)
+	}
+
 	// 熾火と灰。炎が明るいところでは、炎を少し透かす
 	for i := range s.coals {
 		c := &s.coals[i]
@@ -124,6 +132,14 @@ func (s *scene) haze(c rgb, x, y int, redness float64) rgb {
 	smoke := s.smoke[y][x] * edge * (0.35 + 1.5*glow) * (1 - clamp01(c.r/160))
 	c = mix(c, 1, smokeColor, smoke)
 	return mix(c, 1, redden(glowColor, redness), glow*glowPower*edge)
+}
+
+// marks は、絵の上に置く星を返す。canvas は paint が描いた絵。
+func (s *scene) marks(canvas [][]rgb) map[[2]int]glyph {
+	if s.sky == nil {
+		return nil
+	}
+	return s.sky.glyphs(canvas, s.wood)
 }
 
 // dot は、(x, y) に熱 heat の光る点を重ねる。もとの色のほうが明るければ、そのまま残す。

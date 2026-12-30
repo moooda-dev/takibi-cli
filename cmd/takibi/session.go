@@ -45,6 +45,9 @@ func (s *session) mode() mode {
 // relight は、いまのモードの大きさで火をつけ直す。
 func (s *session) relight() {
 	s.fire = newScene(layoutOf(s.mode()), woodStyles[s.wood])
+	if s.watching {
+		s.fire.sky = newSky(s.fire.lay.width, s.fire.lay.height)
+	}
 	s.cleared = true // 前のモードの表示が残らないようにする
 }
 
@@ -316,7 +319,8 @@ func (s *session) render(now time.Time) string {
 		out = bg + "\x1b[2J"
 		s.cleared = false
 	}
-	out += render(s.fire.paint(s.usage.redness(), s.transparent), lay.row, lay.col)
+	canvas := s.fire.paint(s.usage.redness(), s.transparent)
+	out += render(canvas, s.fire.marks(canvas), lay.row, lay.col)
 	if !s.watching {
 		out += renderTimer(s.timer, now, bg)
 	}
