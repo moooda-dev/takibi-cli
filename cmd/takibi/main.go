@@ -14,21 +14,22 @@ import (
 const fps = 24 // 1秒あたりのコマ数
 
 func main() {
-	modeName := flag.String("mode", "", "start `mode`: watch or pomodoro (default watch, or pomodoro when -focus or -break is given)")
+	modeName := flag.String("mode", "", "start `mode`: watch or pomodoro (default watch, or pomodoro when -work or -break is given)")
 	focusFor, restFor := focusTime, breakTime
-	flag.Func("focus", "focus `length` in minutes, or like 90s or 1h (default 25)", timeFlag(&focusFor))
-	flag.Func("break", "break `length`, same format as -focus (default 5)", timeFlag(&restFor))
+	flag.Func("work", "work `length` in minutes, or like 90s or 1h (default 25)", timeFlag(&focusFor))
+	flag.Func("focus", "old name of -work, same `length`", timeFlag(&focusFor)) // v0.1.0 での名前
+	flag.Func("break", "break `length`, same format as -work (default 5)", timeFlag(&restFor))
 	style := flag.String("firewood", "tipi", "firewood `style`: tipi (cone) or yagura (log cabin)")
 	soundPath := flag.String("sound", "", "mp3 `file` of a campfire sound (default ~/.config/takibi/fire.mp3)")
 	volume := flag.Int("volume", 100, "volume, 0 (silent) to 100")
 	transparent := flag.Bool("transparent", false, "leave the background unpainted to show the terminal behind the fire")
 	stars := flag.Bool("stars", true, "show the starry sky in watch mode (-stars=false to hide)")
-	notifying := flag.Bool("notify", true, "notify when focus or break ends (-notify=false to turn off)")
+	notifying := flag.Bool("notify", true, "notify when work or break ends (-notify=false to turn off)")
 	flag.Parse()
 
 	// 時間を指定していたら、ポモドーロを始めたいとみなす
 	flag.Visit(func(f *flag.Flag) {
-		if *modeName == "" && (f.Name == "focus" || f.Name == "break") {
+		if *modeName == "" && (f.Name == "work" || f.Name == "focus" || f.Name == "break") {
 			*modeName = "pomodoro"
 		}
 	})

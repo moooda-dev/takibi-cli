@@ -36,7 +36,7 @@ func (s *session) reply(text string, now time.Time) {
 // askTimes は、集中と休憩の長さを順に聞いてから、ポモドーロを始める。
 func (s *session) askTimes() {
 	focusFor := s.timer.focusFor
-	s.ask(timeQuestion("Focus", focusFor, func(d time.Duration, now time.Time) {
+	s.ask(timeQuestion("Work", focusFor, func(d time.Duration, now time.Time) {
 		focusFor = d
 		s.ask(timeQuestion("Break", s.timer.restFor, func(d time.Duration, now time.Time) {
 			s.startPomodoro(focusFor, d, now)

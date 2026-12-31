@@ -23,7 +23,7 @@ func TestCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	s := newTestSession(now)
 
-	typeKeys(s, ":focus 50\r", now)
+	typeKeys(s, ":work 50\r", now)
 	if got := s.timer.clock(now); got != "50:00" || s.prompt.failed {
 		t.Errorf("集中が50分にならない: %s（%s）", got, s.prompt.message)
 	}
@@ -55,7 +55,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"focus abc", "break -1", "firewood log", "notify x", "stars x", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"work abc", "focus abc", "break -1", "firewood log", "notify x", "stars x", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {
@@ -99,7 +99,7 @@ func TestPromptFitsScreen(t *testing.T) {
 		s.press('a', now)
 	}
 	text, _, _ := s.prompt.line(now)
-	questions := []string{timeQuestion("Focus", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
+	questions := []string{timeQuestion("Work", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
 	for _, line := range append(questions, keyHint, helpText, text) {
 		if cells(line) > screenCols {
 			t.Errorf("幅が %d: %s", cells(line), line)

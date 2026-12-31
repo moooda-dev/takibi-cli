@@ -10,7 +10,7 @@ import (
 
 const (
 	keyHint  = "<:> command  <p> pomodoro  <w> wood  <n> stars  <s> sound  <t> clear  <q> quit"
-	helpText = "watch pomodoro focus break skip firewood stars sound volume transparent notify"
+	helpText = "watch pomodoro work break skip firewood stars sound volume transparent notify"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -126,9 +126,9 @@ func (s *session) announce(now time.Time) {
 	if skipped { // 自分で切り替えたのだから、知らせなくてよい
 		return
 	}
-	title, body := "Focus finished", "Take a break for "+spell(s.timer.restFor)
+	title, body := "Work finished", "Take a break for "+spell(s.timer.restFor)
 	if s.timer.mode == focus {
-		title, body = "Break finished", "Focus for "+spell(s.timer.focusFor)
+		title, body = "Break finished", "Work for "+spell(s.timer.focusFor)
 	}
 	if !s.prompt.open { // 入力の途中なら、じゃまをしない
 		s.prompt.say(title+". "+body, false, now, 2*messageTime)
@@ -250,8 +250,8 @@ func (s *session) run(line string, now time.Time) (string, error) {
 	arg = strings.TrimSpace(arg)
 
 	switch strings.ToLower(name) {
-	case "focus", "f":
-		return s.setTime(focus, "Focus", s.timer.focusFor, arg, now)
+	case "work", "focus", "f": // focus は v0.1.0 での名前
+		return s.setTime(focus, "Work", s.timer.focusFor, arg, now)
 	case "break", "b":
 		return s.setTime(rest, "Break", s.timer.restFor, arg, now)
 	case "watch", "w":
