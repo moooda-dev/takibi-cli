@@ -113,6 +113,7 @@ The Pomodoro Technique helps you stay focused by alternating between work and sh
 - At each switch you get an OS notification and a short sound, even if the campfire sound is off.
 - `Work #3` means you are in your third work session. `3 done` means you have finished three.
 - Work sessions you `skip` are not counted. The count resets when you quit.
+- When you return to watch mode, the sessions you finished and your total work and break time appear in the top left for 12 seconds. Press any key to dismiss them. Nothing is shown if you finished no sessions and worked for less than a minute.
 
 To start with different lengths:
 
@@ -145,7 +146,7 @@ Press `:` to open the prompt at the bottom. Enter runs the command and Esc cance
 | `work 50` | Set work to 50 minutes. Restarts the countdown if you are working |
 | `break 10` | Set breaks to 10 minutes. Restarts the countdown if you are on a break |
 | `pause` | Pause or resume |
-| `stop` | End the Pomodoro and return to watch mode |
+| `stop` | End the Pomodoro, return to watch mode, and show your results |
 | `skip` | Switch between work and break right away |
 | `firewood` | Change the firewood stack, or pick one with `firewood yagura` |
 | `sound` | Toggle the sound, or set it with `sound off` |
