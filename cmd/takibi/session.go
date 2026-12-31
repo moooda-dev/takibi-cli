@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	keyHint  = ": command   p watch/pomodoro   w wood   n stars   s sound   t clear   q quit"
+	keyHint  = "<:> command  <p> pomodoro  <w> wood  <n> stars  <s> sound  <t> clear  <q> quit"
 	helpText = "watch pomodoro focus break skip firewood stars sound volume transparent notify"
 )
 
