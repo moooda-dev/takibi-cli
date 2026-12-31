@@ -75,7 +75,7 @@ go run ./cmd/takibi
 |---|---|
 | `watch` | 鑑賞モードにする |
 | `pomodoro` | 長さを質問してから、ポモドーロを始める |
-| `focus 50` | 集中を50分にする。集中中なら、その場で数え直す |
+| `work 50` | 集中を50分にする。集中中なら、その場で数え直す |
 | `break 10` | 休憩を10分にする。休憩中なら、その場で数え直す |
 | `skip` | 集中と休憩を、すぐに切り替える |
 | `firewood` | 薪の組み方を入れ替える。`firewood yagura` のように指定もできる |
@@ -88,7 +88,9 @@ go run ./cmd/takibi
 | `help` | コマンドの一覧を出す |
 | `quit` | 終わる |
 
-時間は `90s` や `1h30m` とも書けます。`focus` だけを入力すると、何分にするかを質問します。
+時間は `90s` や `1h30m` とも書けます。`work` だけを入力すると、何分にするかを質問します。
+
+`work` と `-work` は、v0.1.0 では `focus` と `-focus` でした。前の名前でも動きます。
 
 ### ターミナルの条件
 
@@ -99,13 +101,13 @@ go run ./cmd/takibi
 
 ## オプション
 
-`-focus` か `-break` を指定すると、すぐにポモドーロが始まります。
+`-work` か `-break` を指定すると、すぐにポモドーロが始まります。
 
 | オプション | 説明 | 省略したとき |
 |---|---|---|
 | `-mode` | `watch`（鑑賞）か `pomodoro` | `watch` |
-| `-focus` | 集中の長さ。数字だけなら分。`90s` や `1h30m` とも書ける | `25` |
-| `-break` | 休憩の長さ。書き方は `-focus` と同じ | `5` |
+| `-work` | 集中の長さ。数字だけなら分。`90s` や `1h30m` とも書ける | `25` |
+| `-break` | 休憩の長さ。書き方は `-work` と同じ | `5` |
 | `-firewood` | 薪の組み方。`tipi`（円錐形）か `yagura`（井桁） | `tipi` |
 | `-volume` | 音量。0〜100 で、0 は無音 | `100` |
 | `-notify` | 切り替わりを通知するか。切るときは `-notify=false` | 通知する |
@@ -114,7 +116,7 @@ go run ./cmd/takibi
 | `-sound` | 焚き火の音に使う mp3 ファイル | `~/.config/takibi/fire.mp3` |
 
 ```sh
-takibi -focus 50 -break 10 -firewood yagura
+takibi -work 50 -break 10 -firewood yagura
 ```
 
 ## 通知
