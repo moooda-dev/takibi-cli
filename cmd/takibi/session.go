@@ -193,9 +193,9 @@ func (s *session) watch(now time.Time) {
 // startPomodoro は、集中からポモドーロを始める。
 func (s *session) startPomodoro(focusFor, restFor time.Duration, now time.Time) {
 	s.watching = false
-	done := s.timer.done // 始め直しても、回数は引き継ぐ
+	record := s.timer.record // 始め直しても、記録は引き継ぐ
 	s.timer = newPomodoro(now, focusFor, restFor)
-	s.timer.done = done
+	s.timer.record = record
 	s.relight()
 	s.prompt.say(s.hint(), false, now, 2*messageTime)
 }
