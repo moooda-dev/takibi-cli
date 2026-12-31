@@ -18,7 +18,7 @@ const (
 
 // cpu は、CPU 使用率（%）を持つ。
 //
-// 一番下の行に数字で出し、炎の揺れと火の粉でも表す。
+// 画面の下に数字で出し、炎の揺れと火の粉でも表す。
 // 炎の大きさはメモリ使用率を表すので、CPU では変えない。
 type cpu struct {
 	latest float64 // 最後に測った値。表示にはこちらを使い、数字が毎コマ動かないようにする
@@ -31,12 +31,12 @@ func (c *cpu) set(usage float64) {
 	c.latest, c.known = usage, true
 }
 
-// label は、"CPU 23%" の形にする。
-func (c *cpu) label() string {
+// percent は、"23%" の形にする。まだ測れていなければ "--%"。
+func (c *cpu) percent() string {
 	if !c.known {
-		return "CPU --%"
+		return "--%"
 	}
-	return fmt.Sprintf("CPU %.0f%%", c.latest)
+	return fmt.Sprintf("%.0f%%", c.latest)
 }
 
 // update は、smooth を latest へ少し近づける。毎コマ呼ぶ。

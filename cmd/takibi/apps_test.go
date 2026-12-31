@@ -46,7 +46,7 @@ func TestProcessMemory(t *testing.T) {
 	}
 }
 
-// ステータス行は、どんな内訳でもちょうど画面の幅になること。
+// 使用率の2行は、どんな内訳でもちょうど画面の幅になり、左端がそろうこと。
 func TestStatusFitsScreen(t *testing.T) {
 	escape := regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 	long := []app{{"とても長い名前のアプリケーション", 123 << 30}, {"Another Very Long Application", 45 << 30}, {"Third Long Application Name", 6 << 30}}
@@ -59,8 +59,11 @@ func TestStatusFitsScreen(t *testing.T) {
 			m := newMemory()
 			m.set(usage)
 			text := escape.ReplaceAllString(layoutOf(focus, 80, 24).renderStatus(c, m, apps, background(false)), "")
-			if cells(text) != 80 {
-				t.Errorf("幅が %d: %q", cells(text), text)
+			if cells(text) != 2*80 {
+				t.Fatalf("幅が %d: %q", cells(text), text)
+			}
+			if strings.Index(text, "CPU") != strings.Index(text[80:], "Memory") {
+				t.Errorf("左端がそろっていない: %q", text)
 			}
 			if len(apps) > 0 && !strings.Contains(text, apps[0].label()) {
 				t.Errorf("1位のアプリが出ていない: %q", text)
@@ -74,8 +77,11 @@ func TestStatusFitsNarrowScreen(t *testing.T) {
 	c, m := &cpu{}, newMemory()
 	c.set(100)
 	m.set(100)
-	text := layoutOf(focus, minCols, minRows).renderStatus(c, m, nil, background(false))
-	if !strings.Contains(text, "CPU 100%  Memory 100% (low)") {
+	lay := layoutOf(focus, minCols, minRows)
+	if text := lay.renderStatus(c, m, nil, background(false)); !strings.Contains(text, "CPU    100%") || !strings.Contains(text, "Memory 100% (low)") {
+		t.Errorf("途中で切れている: %q", text)
+	}
+	if text := lay.renderBrief(c, m, background(false)); !strings.Contains(text, "CPU 100%  Memory 100% (low)") {
 		t.Errorf("途中で切れている: %q", text)
 	}
 }
