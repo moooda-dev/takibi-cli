@@ -83,10 +83,10 @@ func parseTime(text string) (time.Duration, error) {
 	}
 	d, err := time.ParseDuration(text)
 	if err != nil {
-		return 0, errors.New("50（分）や 90s、1h30m のように指定してください")
+		return 0, errors.New("Use a time like 50 (minutes), 90s or 1h30m")
 	}
 	if d < time.Second || d > maxTime {
-		return 0, errors.New("1秒から24時間の間で指定してください")
+		return 0, errors.New("Use a time between 1 second and 24 hours")
 	}
 	return d, nil
 }

@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	keyHint  = ": コマンド   p 鑑賞/ポモドーロ   w 薪   n 星空   s 音   t 透過   q 終了"
+	keyHint  = ": command   p watch/pomodoro   w wood   n stars   s sound   t clear   q quit"
 	helpText = "watch pomodoro focus break skip firewood stars sound volume transparent notify"
 )
 
@@ -94,16 +94,16 @@ func (s *session) setStars(arg string) (string, error) {
 	case "off":
 		s.stars = false
 	default:
-		return "", errors.New("stars on か stars off と入力してください")
+		return "", errors.New("Use stars on or stars off")
 	}
 	s.raiseSky()
 	switch {
 	case !s.stars:
-		return "星空を消しました", nil
+		return "Stars off", nil
 	case !s.watching:
-		return "鑑賞モードで星空を出します", nil
+		return "Stars will show in watch mode", nil
 	}
-	return "星空を出しました", nil
+	return "Stars on", nil
 }
 
 // update は、1コマ進める。
@@ -126,15 +126,15 @@ func (s *session) announce(now time.Time) {
 	if skipped { // 自分で切り替えたのだから、知らせなくてよい
 		return
 	}
-	title, body := "集中おわり", spell(s.timer.restFor)+"休憩しましょう"
+	title, body := "Focus finished", "Take a break for "+spell(s.timer.restFor)
 	if s.timer.mode == focus {
-		title, body = "休憩おわり", spell(s.timer.focusFor)+"集中しましょう"
+		title, body = "Break finished", "Focus for "+spell(s.timer.focusFor)
 	}
 	if !s.prompt.open { // 入力の途中なら、じゃまをしない
-		s.prompt.say(title+"。"+body, false, now, 2*messageTime)
+		s.prompt.say(title+". "+body, false, now, 2*messageTime)
 	}
 	if s.notifying && s.notify != nil {
-		s.notify("takibi｜"+title, body)
+		s.notify("takibi | "+title, body)
 	}
 }
 
@@ -148,12 +148,12 @@ func (s *session) setNotify(arg string) (string, error) {
 	case "off":
 		s.notifying = false
 	default:
-		return "", errors.New("notify on か notify off と入力してください")
+		return "", errors.New("Use notify on or notify off")
 	}
 	if s.notifying {
-		return "切り替わりを通知します", nil
+		return "Notifications on", nil
 	}
-	return "通知をオフにしました", nil
+	return "Notifications off", nil
 }
 
 // watch は、鑑賞モードにする。
@@ -251,9 +251,9 @@ func (s *session) run(line string, now time.Time) (string, error) {
 
 	switch strings.ToLower(name) {
 	case "focus", "f":
-		return s.setTime(focus, "集中", s.timer.focusFor, arg, now)
+		return s.setTime(focus, "Focus", s.timer.focusFor, arg, now)
 	case "break", "b":
-		return s.setTime(rest, "休憩", s.timer.restFor, arg, now)
+		return s.setTime(rest, "Break", s.timer.restFor, arg, now)
 	case "watch", "w":
 		s.watch(now)
 		return "", nil
@@ -262,10 +262,10 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		return "", nil
 	case "skip", "s":
 		if s.watching {
-			return "", errors.New("鑑賞モードでは使えません（pomodoro で始められます）")
+			return "", errors.New("Not available in watch mode (start with pomodoro)")
 		}
 		s.timer.endsAt, s.skipped = now, true
-		return "次へ進みました", nil
+		return "Skipped", nil
 	case "firewood", "wood":
 		next := nextWood(s.wood) // 名前がなければ、もう一方に入れ替える
 		if arg != "" {
@@ -275,7 +275,7 @@ func (s *session) run(line string, now time.Time) (string, error) {
 			}
 		}
 		s.setWood(next)
-		return "薪を" + woodLabels[next] + "にしました", nil
+		return "Firewood: " + next, nil
 	case "sound":
 		return s.setSound(arg)
 	case "volume", "v":
@@ -295,19 +295,19 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		case "":
 			s.showApps = !s.showApps
 		default:
-			return "", errors.New("memory on か memory off と入力してください")
+			return "", errors.New("Use memory on or memory off")
 		}
 		if s.showApps {
-			return "メモリの内訳を表示します", nil
+			return "Memory breakdown on", nil
 		}
-		return "メモリの内訳を隠します", nil
+		return "Memory breakdown off", nil
 	case "help", "h", "?":
 		return helpText, nil
 	case "quit", "q", "exit":
 		s.quit = true
 		return "", nil
 	}
-	return "", fmt.Errorf("%s というコマンドはありません（help で一覧）", name)
+	return "", fmt.Errorf("Unknown command %s (type help for the list)", name)
 }
 
 // setTime は、集中か休憩の長さを変える。いまそのモードなら、新しい長さで数え直す。
@@ -325,9 +325,9 @@ func (s *session) setTime(m mode, label string, current time.Duration, arg strin
 		return "", err
 	}
 	if s.timer.setLength(m, d, now) && !s.watching {
-		return fmt.Sprintf("%sを%sにして、数え直します", label, spell(d)), nil
+		return fmt.Sprintf("%s set to %s, timer restarted", label, spell(d)), nil
 	}
-	return fmt.Sprintf("次の%sから%sにします", label, spell(d)), nil
+	return fmt.Sprintf("Next %s will be %s", strings.ToLower(label), spell(d)), nil
 }
 
 // loadSound は、まだ音を流していなければ、流し始める。
@@ -337,10 +337,10 @@ func (s *session) loadSound(level float64) error {
 	}
 	opened, err := openSound(s.soundPath, level)
 	if err != nil {
-		return fmt.Errorf("音を流せません: %w", err)
+		return fmt.Errorf("Cannot play sound: %w", err)
 	}
 	if opened == nil {
-		return errors.New("音源がありません（~/.config/takibi/fire.mp3 に置いてください）")
+		return errors.New("No sound file (put one at ~/.config/takibi/fire.mp3)")
 	}
 	s.sound = opened
 	return nil
@@ -350,7 +350,7 @@ func (s *session) loadSound(level float64) error {
 func (s *session) setVolume(arg string) (string, error) {
 	v, err := strconv.Atoi(arg)
 	if err != nil || v < 0 || v > 100 {
-		return "", errors.New("音量は 0 から 100 で指定してください")
+		return "", errors.New("Use a volume from 0 to 100")
 	}
 	level := float64(v) / 100
 	if v > 0 {
@@ -361,7 +361,7 @@ func (s *session) setVolume(arg string) (string, error) {
 	if s.sound != nil {
 		s.sound.master, s.sound.muted = level, false
 	}
-	return fmt.Sprintf("音量を %d にしました", v), nil
+	return fmt.Sprintf("Volume set to %d", v), nil
 }
 
 // setSound は、音をオンかオフにする。arg が空なら、いまと逆にする。
@@ -374,14 +374,14 @@ func (s *session) setSound(arg string) (string, error) {
 	case "off":
 		on = false
 	default:
-		return "", errors.New("sound on か sound off と入力してください")
+		return "", errors.New("Use sound on or sound off")
 	}
 
 	if !on {
 		if s.sound != nil {
 			s.sound.muted = true
 		}
-		return "音をオフにしました", nil
+		return "Sound off", nil
 	}
 	if err := s.loadSound(1); err != nil {
 		return "", err
@@ -390,7 +390,7 @@ func (s *session) setSound(arg string) (string, error) {
 	if s.sound.master == 0 { // 音量が 0 のままだと、オンにしても聞こえない
 		s.sound.master = 1
 	}
-	return "音をオンにしました", nil
+	return "Sound on", nil
 }
 
 // setTransparent は、背景の透過を切り替える。arg が空なら、いまと逆にする。
@@ -403,13 +403,13 @@ func (s *session) setTransparent(arg string) (string, error) {
 	case "off":
 		s.transparent = false
 	default:
-		return "", errors.New("transparent on か transparent off と入力してください")
+		return "", errors.New("Use transparent on or transparent off")
 	}
 	s.cleared = true // 前の背景が残らないようにする
 	if s.transparent {
-		return "背景を透過にしました", nil
+		return "Background transparent", nil
 	}
-	return "背景を黒にしました", nil
+	return "Background black", nil
 }
 
 // render は、画面全体を1フレーム分の文字列にする。
@@ -427,7 +427,7 @@ func (s *session) frame(now time.Time) string {
 		s.screen.forget()
 	}
 	if s.cols < minCols || s.rows < minRows {
-		message := fmt.Sprintf("%d×%d 以上に広げてください", minCols, minRows)
+		message := fmt.Sprintf("Enlarge to %d×%d or more", minCols, minRows)
 		return out + bg + "\x1b[1;1H\x1b[38;2;255;200;130m" + shorten(message, max(s.cols, 1))
 	}
 	canvas := s.fire.paint(s.usage.redness(), s.transparent)

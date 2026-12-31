@@ -75,7 +75,7 @@ func TestStatusFitsNarrowScreen(t *testing.T) {
 	c.set(100)
 	m.set(100)
 	text := layoutOf(focus, minCols, minRows).renderStatus(c, m, nil, background(false))
-	if !strings.Contains(text, "CPU 100%  Memory 100% 残りわずか") {
+	if !strings.Contains(text, "CPU 100%  Memory 100% (low)") {
 		t.Errorf("途中で切れている: %q", text)
 	}
 }

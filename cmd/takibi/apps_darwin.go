@@ -42,7 +42,7 @@ func processMemory(pid int32) (uint64, error) {
 	}
 	var info usageInfo
 	if call(pid, 0, unsafe.Pointer(&info)) != 0 {
-		return 0, fmt.Errorf("プロセス %d を調べられません", pid)
+		return 0, fmt.Errorf("cannot inspect process %d", pid)
 	}
 	return info.footprint, nil
 }
