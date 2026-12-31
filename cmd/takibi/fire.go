@@ -64,11 +64,13 @@ func ignite(heat [][]float64, f flame, air *wind) {
 // ruffle は、炎のところに細かく乱れた風を足す。まっすぐ昇るだけの炎にならないようにする。
 func ruffle(heat [][]float64, air *wind, flow *fluid) {
 	fine := 0.22 / (flow.pace * flow.pace) // 大きな炎では、乱れも大きくする
+	// CPU が忙しいと乱れも増やす。強すぎると炎がちぎれて低くなり、メモリが減ったように見える
+	power := rough * (1 + 0.4*air.busy)
 	for y := range heat {
 		for x, hot := range heat[y] {
 			if hot > 0 {
 				n := noise(float64(x)*fine, float64(y)*fine+air.time*0.17/flow.pace)
-				flow.u[y][x] += rough * (n*2 - 1)
+				flow.u[y][x] += power * (n*2 - 1)
 			}
 		}
 	}

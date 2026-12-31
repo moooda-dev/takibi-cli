@@ -29,14 +29,14 @@ func newSpark(w, h int, size, power, pace float64) spark {
 	return s
 }
 
-// emit は、このコマで生まれる火の粉を足す。level（0〜1）が大きいほど多い。
-func emit(sparks []spark, w, h int, size, level, pace float64) []spark {
+// emit は、このコマで生まれる火の粉を足す。炎の大きさ level と CPU の忙しさ busy（どちらも 0〜1）が大きいほど多い。
+func emit(sparks []spark, w, h int, size, level, busy, pace float64) []spark {
 	scale := min(size/17, 1.5) // 小さい焚き火では数も減らす
-	if rand.Float64() < (0.06+0.35*level)*scale {
+	if rand.Float64() < (0.06+0.35*level+0.8*busy)*scale {
 		sparks = append(sparks, newSpark(w, h, size, 1, pace))
 	}
 	// 薪が爆ぜて、まとめて飛ぶ
-	if rand.Float64() < 0.004+0.012*level {
+	if rand.Float64() < 0.004+0.012*level+0.04*busy {
 		for n := 3 + rand.Intn(int(4+8*scale)); n > 0; n-- {
 			sparks = append(sparks, newSpark(w, h, size, 1.4, pace))
 		}

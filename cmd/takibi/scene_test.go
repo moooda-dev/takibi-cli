@@ -7,9 +7,10 @@ func TestSceneRuns(t *testing.T) {
 	for _, lay := range []layout{layoutOf(focus, 80, 24), layoutOf(rest, 80, 24)} {
 		for _, level := range []float64{0, 1} {
 			s := newScene(lay, woodStyles["tipi"])
+			s.busy = level
 			for i := 0; i < fps*60; i++ {
 				s.update(level)
-				if len(s.sparks) > 100 {
+				if len(s.sparks) > 150 {
 					t.Fatalf("火の粉が多すぎる: %d", len(s.sparks))
 				}
 				if i%10 != 0 {
