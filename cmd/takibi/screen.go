@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -112,23 +113,64 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 	sb.WriteString(l.centered(l.timerRow, title, "170;130;100", bg))
 	fmt.Fprintf(&sb, "\x1b[38;2;%sm", color)
 
+	lines, width := bigText(clock)
+	for i, line := range lines {
+		fmt.Fprintf(&sb, "\x1b[%d;%dH%s", l.timerRow+2+i, (l.cols-width)/2+1, line)
+	}
+	return sb.String()
+}
+
+// bigText は、数字を digits の大きな文字にする。3行の文字列と、その幅を返す。
+func bigText(text string) (lines [3]string, width int) {
 	// 炎と同じく1文字で縦2ピクセル描くので、5段の数字が3行に収まる
-	for i := 0; i < 5; i += 2 {
+	for row := range lines {
 		var line strings.Builder
-		width := 0
-		for n, c := range clock {
+		for n, c := range text {
 			if n > 0 {
 				line.WriteString(" ")
-				width++
 			}
-			for x := range digits[c][i] {
-				top := digits[c][i][x] == '#'
-				bottom := i+1 < 5 && digits[c][i+1][x] == '#'
+			for x := range digits[c][0] {
+				top := digits[c][row*2][x] == '#'
+				bottom := row*2+1 < 5 && digits[c][row*2+1][x] == '#'
 				line.WriteString(halfBlock(top, bottom))
-				width++
 			}
 		}
-		fmt.Fprintf(&sb, "\x1b[%d;%dH%s", l.timerRow+2+i/2, (l.cols-width)/2+1, line.String())
+		lines[row] = line.String()
+	}
+	return lines, cells(lines[0])
+}
+
+// renderResult は、ポモドーロの結果を上のほうに描く。
+// 左に終わった回数を大きく、右に時間を並べる。まわりに余白をとって、星や炎から浮かせる。
+func (l layout) renderResult(r record, bg string) string {
+	number, _ := bigText(strconv.Itoa(r.done))
+	label := "pomodoros done"
+	if r.done == 1 {
+		label = "pomodoro done"
+	}
+	texts := [3]string{label, "Work   " + spellTotal(r.worked), "Break  " + spellTotal(r.rested)}
+
+	textWidth := 0
+	for _, text := range texts {
+		textWidth = max(textWidth, cells(text))
+	}
+	const margin, gap = 3, 3
+	width := margin + cells(number[0]) + gap + textWidth + margin
+	row, col := 1+l.rows/12, (l.cols-width)/2+1
+
+	var sb strings.Builder
+	sb.WriteString(bg)
+	blank := strings.Repeat(" ", width)
+	for i := range 5 {
+		fmt.Fprintf(&sb, "\x1b[%d;%dH%s", row+i, col, blank)
+	}
+	for i, text := range texts {
+		color := "170;130;100"
+		if i == 0 {
+			color = "255;200;130"
+		}
+		fmt.Fprintf(&sb, "\x1b[%d;%dH\x1b[38;2;255;200;130m%s\x1b[38;2;%sm%s%s",
+			row+1+i, col+margin, number[i], color, strings.Repeat(" ", gap), text)
 	}
 	return sb.String()
 }

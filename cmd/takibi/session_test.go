@@ -360,3 +360,74 @@ func TestStop(t *testing.T) {
 		t.Error("止まったまま始まった")
 	}
 }
+
+// 作業と休憩の時間を、途中でやめた分まで数えること。止めていたあいだと、
+// 終わる時刻を過ぎたあとは数えないこと。始め直しても、合計が続くこと。
+func TestRecord(t *testing.T) {
+	start := time.Now()
+	s := newTestSession(start)
+	at := func(d time.Duration) time.Time { return start.Add(d) }
+
+	typeKeys(s, " ", at(10*time.Minute))
+	typeKeys(s, " ", at(70*time.Minute)) // 1時間止めた。残りは15分
+	s.update(at(85 * time.Minute))       // 休憩へ
+	s.update(at(5 * time.Hour))          // スリープから戻ると、休憩が終わっている
+	typeKeys(s, ":work 50\r", at(5*time.Hour+3*time.Minute))
+	typeKeys(s, ":stop\r", at(5*time.Hour+10*time.Minute))
+	if want := (record{done: 1, worked: 35 * time.Minute, rested: breakTime}); s.timer.record != want {
+		t.Errorf("記録: got %+v, want %+v", s.timer.record, want)
+	}
+
+	typeKeys(s, "p\r\r", at(9*time.Hour)) // 鑑賞していた時間は数えない
+	typeKeys(s, "p", at(9*time.Hour+40*time.Second))
+	if want := 35*time.Minute + 40*time.Second; s.timer.worked != want || s.timer.done != 1 {
+		t.Errorf("始め直したあと: got %+v, want 作業 %v", s.timer.record, want)
+	}
+}
+
+// ポモドーロをやめると結果が出て、時間がたつか、キーを押すと消えること。
+func TestResult(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	shown := func(now time.Time) bool { return strings.Contains(s.render(now), "done\x1b") }
+
+	typeKeys(s, "p", now.Add(50*time.Second))
+	if shown(now) {
+		t.Error("すぐにやめたのに結果が出た")
+	}
+	typeKeys(s, "p\r\r", now)
+	now = s.timer.endsAt
+	s.update(now)
+	for _, keys := range []string{"p", ":stop\r", ":watch\r"} {
+		typeKeys(s, keys, now)
+		out := s.render(now)
+		if !strings.Contains(out, "pomodoro done") || !strings.Contains(out, "Work   25 min") {
+			t.Errorf("%q で結果が出ない", keys)
+		}
+		if s.update(now.Add(resultTime - time.Second)); !shown(now) {
+			t.Errorf("%q: 早く消えた", keys)
+		}
+		if s.update(now.Add(resultTime)); shown(now) {
+			t.Errorf("%q: 時間がたっても消えない", keys)
+		}
+		typeKeys(s, "p\r\r", now)
+	}
+	typeKeys(s, "p", now)
+	if typeKeys(s, "w", now); shown(now) || s.wood != "yagura" {
+		t.Error("キーを押しても消えない、またはキーが効かない")
+	}
+	if s.watch(now); !s.resultUntil.IsZero() {
+		t.Error("もともと鑑賞モードなのに結果が出た")
+	}
+}
+
+func TestSpellTotal(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		0: "0 min", 9500 * time.Millisecond: "9 sec", 25*time.Minute + 40*time.Second: "25 min",
+		time.Hour: "1 h 0 min", 100 * time.Minute: "1 h 40 min", 26 * time.Hour: "26 h 0 min",
+	} {
+		if got := spellTotal(d); got != want {
+			t.Errorf("%v: got %q, want %q", d, got, want)
+		}
+	}
+}
