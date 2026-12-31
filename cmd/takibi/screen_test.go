@@ -109,3 +109,21 @@ func TestPainterDrawsOnlyChanges(t *testing.T) {
 		t.Error("画面を消したあとに描かれない")
 	}
 }
+
+// 見出しは行の全体を描き、「(paused)」が消えたあとに文字が残らないこと。
+func TestTitleCoversRow(t *testing.T) {
+	now := time.Now()
+	lay := layoutOf(focus, 80, 24)
+	title := regexp.MustCompile("^\x1b\\[\\d+;1H[^#]*Work #1[^\x1b]*")
+	for _, paused := range []bool{true, false} {
+		p := newPomodoro(now, focusTime, breakTime)
+		if paused {
+			p.pause(now)
+		}
+		line := title.FindString(lay.renderTimer(p, now, background(false)))
+		line = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]").ReplaceAllString(line, "")
+		if cells(line) != lay.cols {
+			t.Errorf("停止=%v: 見出しの幅が %d: %q", paused, cells(line), line)
+		}
+	}
+}
