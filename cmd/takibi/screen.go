@@ -140,7 +140,7 @@ func bigText(text string) (lines [3]string, width int) {
 	return lines, cells(lines[0])
 }
 
-// renderResult は、ポモドーロの結果を上のほうに描く。
+// renderResult は、ポモドーロの結果を、中央の焚き火と重ならないよう左上に描く。
 // 左に終わった回数を大きく、右に時間を並べる。まわりに余白をとって、星や炎から浮かせる。
 func (l layout) renderResult(r record, bg string) string {
 	number, _ := bigText(strconv.Itoa(r.done))
@@ -156,7 +156,7 @@ func (l layout) renderResult(r record, bg string) string {
 	}
 	const margin, gap = 3, 3
 	width := margin + cells(number[0]) + gap + textWidth + margin
-	row, col := 1+l.rows/12, (l.cols-width)/2+1
+	row, col := 1+l.rows/12, min(1+l.cols/40, l.cols-width+1) // 狭い画面でも、右にはみ出さないように
 
 	var sb strings.Builder
 	sb.WriteString(bg)
