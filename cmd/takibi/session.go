@@ -14,6 +14,8 @@ const (
 	helpText = "pomodoro work break pause skip stop wood stars sound volume transparent notify"
 )
 
+const resultTime = 12 * time.Second // ポモドーロの結果を出しておく長さ
+
 // session は、動いているあいだに変わるものの全部。
 type session struct {
 	timer  *pomodoro
@@ -31,6 +33,8 @@ type session struct {
 	watching bool      // 鑑賞モードなら true。タイマーは止まっている
 	question *question // 答えを待っている質問。なければ nil
 	cleared  bool      // 画面を消してから描くべきなら true
+
+	resultUntil time.Time // ポモドーロの結果を、この時刻まで出す。出していなければ、ゼロ値
 
 	wood      string    // 薪の組み方の名前
 	soundPath string    // -sound で指定された音源
@@ -116,6 +120,9 @@ func (s *session) update(now time.Time) {
 		s.relight()
 		s.announce(now)
 	}
+	if !s.resultUntil.IsZero() && !now.Before(s.resultUntil) {
+		s.closeResult()
+	}
 	s.usage.update()
 	s.cpu.update()
 	s.fire.busy = s.cpu.busy()
@@ -181,9 +188,19 @@ func (s *session) togglePause(now time.Time) (string, error) {
 	return "Paused (space to resume)", nil
 }
 
-// watch は、鑑賞モードにする。
+// closeResult は、ポモドーロの結果を消す。
+func (s *session) closeResult() {
+	s.resultUntil = time.Time{}
+	s.screen.forget() // 結果に隠れていた炎や星を、描き直してもらう
+}
+
+// watch は、鑑賞モードにする。ポモドーロをやめたのなら、結果を出す。
 func (s *session) watch(now time.Time) {
 	if !s.watching {
+		s.timer.count(now)
+		if s.timer.worthShowing() {
+			s.resultUntil = now.Add(resultTime)
+		}
 		s.watching = true
 		s.relight()
 	}
@@ -193,9 +210,9 @@ func (s *session) watch(now time.Time) {
 // startPomodoro は、集中からポモドーロを始める。
 func (s *session) startPomodoro(focusFor, restFor time.Duration, now time.Time) {
 	s.watching = false
-	done := s.timer.done // 始め直しても、回数は引き継ぐ
+	record := s.timer.record // 始め直しても、記録は引き継ぐ
 	s.timer = newPomodoro(now, focusFor, restFor)
-	s.timer.done = done
+	s.timer.record = record
 	s.relight()
 	s.prompt.say(s.hint(), false, now, 2*messageTime)
 }
@@ -211,6 +228,9 @@ func (s *session) press(key byte, now time.Time) {
 	if key == ctrlC { // raw モードでは、Ctrl+C もただの文字として届く
 		s.quit = true
 		return
+	}
+	if !s.resultUntil.IsZero() { // どのキーでも結果を消す。キーの動作は、いつもどおり
+		s.closeResult()
 	}
 	if s.prompt.open {
 		s.edit(key, now)
@@ -472,6 +492,9 @@ func (s *session) frame(now time.Time) string {
 	out += s.screen.render(canvas, s.fire.marks(), lay.row, lay.col)
 	if !s.watching {
 		out += lay.renderTimer(s.timer, now, bg)
+	}
+	if !s.resultUntil.IsZero() {
+		out += lay.renderResult(s.timer.record, bg)
 	}
 
 	// 入力欄や結果があるときは、一番下の行をゆずる
