@@ -448,7 +448,7 @@ func (s *session) frame(now time.Time) string {
 		if !s.showApps {
 			apps = nil
 		}
-		out += lay.renderStatus(s.usage, apps, bg)
+		out += lay.renderStatus(&s.cpu, s.usage, apps, bg)
 	}
 	return out
 }

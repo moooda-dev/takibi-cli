@@ -123,13 +123,14 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 	return sb.String()
 }
 
-// renderStatus は、一番下の行にメモリ使用率と、その内訳を描く。集中中と鑑賞モードで使う。
-func (l layout) renderStatus(m *memory, apps []app, bg string) string {
-	text, color := "メモリ --%", "130;100;80"
+// renderStatus は、一番下の行に、CPU 使用率、メモリ使用率、メモリの内訳を描く。集中中と鑑賞モードで使う。
+func (l layout) renderStatus(c *cpu, m *memory, apps []app, bg string) string {
+	text, color := "Memory --%", "130;100;80"
 	if m.known {
 		// 切り捨てで表示する。「90%」と出たときには必ず警告も出ている
-		text = fmt.Sprintf("メモリ %d%%", int(m.smooth))
+		text = fmt.Sprintf("Memory %d%%", int(m.smooth))
 	}
+	text = c.label() + "  " + text // メモリの内訳とまぎれないよう、CPU は左に置く
 	if m.warning() {
 		text += " 残りわずか"
 		color = "255;70;40"

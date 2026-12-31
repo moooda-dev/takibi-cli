@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	cpustat "github.com/shirou/gopsutil/v4/cpu"
@@ -17,11 +18,25 @@ const (
 
 // cpu は、CPU 使用率（%）を持つ。
 //
-// 秒ごとに大きく上下するので、数字では出さず、炎の揺れと火の粉で表す。
+// 一番下の行に数字で出し、炎の揺れと火の粉でも表す。
 // 炎の大きさはメモリ使用率を表すので、CPU では変えない。
 type cpu struct {
-	latest float64 // 最後に測った値。測れないうちは 0 で、静かな炎になる
-	smooth float64 // latest を追いかける値
+	latest float64 // 最後に測った値。表示にはこちらを使い、数字が毎コマ動かないようにする
+	smooth float64 // latest をゆっくり追いかける値。炎にはこちらを使う
+	known  bool    // 一度でも測れたら true。それまでは静かな炎にしておく
+}
+
+// set は、新しく測った値を入れる。
+func (c *cpu) set(usage float64) {
+	c.latest, c.known = usage, true
+}
+
+// label は、"CPU 23%" の形にする。
+func (c *cpu) label() string {
+	if !c.known {
+		return "CPU --%"
+	}
+	return fmt.Sprintf("CPU %.0f%%", c.latest)
 }
 
 // update は、smooth を latest へ少し近づける。毎コマ呼ぶ。

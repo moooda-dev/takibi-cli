@@ -102,7 +102,8 @@ func main() {
 				s.press(key, now)
 			case u := <-usageCh:
 				s.usage.set(u)
-			case s.cpu.latest = <-cpuCh:
+			case u := <-cpuCh:
+				s.cpu.set(u)
 			case s.apps = <-appsCh:
 			default:
 				break receive
