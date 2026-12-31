@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/shirou/gopsutil/v4/process"
 )
 
 const (
@@ -81,21 +79,16 @@ type appMeter struct {
 
 // read は、CPU とメモリの内訳を調べる。
 func (m *appMeter) read() (breakdown, error) {
-	memory, err := readMemoryApps()
+	times, err := cpuTimes()
 	if err != nil {
 		return breakdown{}, err
 	}
-	return breakdown{cpu: m.readCPUApps(), memory: memory}, nil
+	return breakdown{cpu: m.busyApps(times, time.Now()), memory: bigApps(times)}, nil
 }
 
-// readCPUApps は、前に調べてから CPU を多く使ったアプリの、上位だけを返す。
+// busyApps は、前に調べてから CPU を多く使ったアプリの、上位だけを返す。
 // 1回目は比べる相手がないので、空になる。
-func (m *appMeter) readCPUApps() []app {
-	times, err := cpuTimes()
-	if err != nil {
-		return nil
-	}
-	now := time.Now()
+func (m *appMeter) busyApps(times map[int32]cpuTime, now time.Time) []app {
 	// 全部のコアを使い切ったときの CPU 時間。これに対する割合にすると、全体の使用率と比べられる
 	full := now.Sub(m.at) * time.Duration(runtime.NumCPU())
 
@@ -111,26 +104,16 @@ func (m *appMeter) readCPUApps() []app {
 	return top(total, topApps, minAppCPU, percentText)
 }
 
-// readMemoryApps は、メモリを多く使っているアプリの、上位だけを返す。
+// bigApps は、メモリを多く使っているアプリの、上位だけを返す。
 // ほかの利用者やシステムのプロセスは調べられないことがある。そのときは飛ばす。
-func readMemoryApps() ([]app, error) {
-	pids, err := process.Pids()
-	if err != nil {
-		return nil, err
-	}
+func bigApps(times map[int32]cpuTime) []app {
 	total := map[string]float64{}
-	for _, pid := range pids {
-		used, err := processMemory(pid)
-		if err != nil {
-			continue
+	for pid, t := range times {
+		if used, err := processMemory(pid); err == nil {
+			total[appName(t.path)] += float64(used)
 		}
-		path, err := (&process.Process{Pid: pid}).Exe()
-		if err != nil || path == "" {
-			continue
-		}
-		total[appName(path)] += float64(used)
 	}
-	return top(total, topApps, 0, bytesText), nil
+	return top(total, topApps, 0, bytesText)
 }
 
 // parsePS は、ps の出力を読み取る。1行は「番号 CPU時間 実行ファイルの場所」。
