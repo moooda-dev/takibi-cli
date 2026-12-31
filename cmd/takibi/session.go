@@ -10,7 +10,8 @@ import (
 
 const (
 	keyHint  = "<:> command  <p> pomodoro  <w> wood  <n> stars  <s> sound  <t> clear  <q> quit"
-	helpText = "watch pomodoro work break skip firewood stars sound volume transparent notify"
+	workHint = "<:> command  <space> pause  <p> stop  <w> wood  <s> sound  <t> clear  <q> quit"
+	helpText = "pomodoro work break pause skip stop wood stars sound volume transparent notify"
 )
 
 // session は、動いているあいだに変わるものの全部。
@@ -159,13 +160,34 @@ func (s *session) setNotify(arg string) (string, error) {
 	return "Notifications off", nil
 }
 
+// hint は、いまのモードで使えるキーの案内を返す。
+func (s *session) hint() string {
+	if s.watching {
+		return keyHint
+	}
+	return workHint
+}
+
+// togglePause は、ポモドーロの一時停止と再開を切り替える。
+func (s *session) togglePause(now time.Time) (string, error) {
+	if s.watching {
+		return "", errors.New("Not available in watch mode (start with pomodoro)")
+	}
+	if s.timer.paused() {
+		s.timer.resume(now)
+		return "Resumed", nil
+	}
+	s.timer.pause(now)
+	return "Paused (space to resume)", nil
+}
+
 // watch は、鑑賞モードにする。
 func (s *session) watch(now time.Time) {
 	if !s.watching {
 		s.watching = true
 		s.relight()
 	}
-	s.prompt.say(keyHint, false, now, 2*messageTime)
+	s.prompt.say(s.hint(), false, now, 2*messageTime)
 }
 
 // startPomodoro は、集中からポモドーロを始める。
@@ -175,7 +197,7 @@ func (s *session) startPomodoro(focusFor, restFor time.Duration, now time.Time) 
 	s.timer = newPomodoro(now, focusFor, restFor)
 	s.timer.done = done
 	s.relight()
-	s.prompt.say(keyHint, false, now, 2*messageTime)
+	s.prompt.say(s.hint(), false, now, 2*messageTime)
 }
 
 // setWood は、薪の組み方を変える。
@@ -203,6 +225,8 @@ func (s *session) press(key byte, now time.Time) {
 		} else {
 			s.watch(now)
 		}
+	case ' ':
+		s.enter("pause", now)
 	case 'w':
 		s.setWood(nextWood(s.wood))
 	case 's':
@@ -228,7 +252,7 @@ func (s *session) edit(key byte, now time.Time) {
 		s.enter(line, now)
 	case !s.prompt.open: // Esc で取り消した
 		s.question = nil
-		s.prompt.say(keyHint, false, now, messageTime)
+		s.prompt.say(s.hint(), false, now, messageTime)
 	}
 }
 
@@ -269,8 +293,17 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		if s.watching {
 			return "", errors.New("Not available in watch mode (start with pomodoro)")
 		}
-		s.timer.endsAt, s.skipped = now, true
+		s.timer.skip(now)
+		s.skipped = true
 		return "Skipped", nil
+	case "pause":
+		return s.togglePause(now)
+	case "stop":
+		if s.watching {
+			return "", errors.New("Pomodoro is not running")
+		}
+		s.watch(now)
+		return "", nil
 	case "firewood", "wood":
 		next := nextWood(s.wood) // 名前がなければ、もう一方に入れ替える
 		if arg != "" {

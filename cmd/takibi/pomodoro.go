@@ -27,8 +27,9 @@ const (
 // 残り時間を毎コマ減らすのではなく、終わる時刻から逆算する。
 // こうすると、コマ落ちしてもタイマーがずれない。
 type pomodoro struct {
-	mode   mode
-	endsAt time.Time
+	mode     mode
+	endsAt   time.Time
+	pausedAt time.Time // 一時停止した時刻。動いていれば、ゼロ値（何も入っていない時刻）
 
 	focusFor, restFor time.Duration // 集中と休憩の長さ
 
@@ -44,7 +45,7 @@ func newPomodoro(now time.Time, focusFor, restFor time.Duration) *pomodoro {
 //
 // 現在時刻を引数でもらうので、テストで25分待たなくて済む。
 func (p *pomodoro) update(now time.Time) bool {
-	if now.Before(p.endsAt) {
+	if p.paused() || now.Before(p.endsAt) {
 		return false
 	}
 	if p.mode == focus {
@@ -67,11 +68,38 @@ func (p *pomodoro) setLength(m mode, d time.Duration, now time.Time) bool {
 		return false
 	}
 	p.endsAt = now.Add(d)
+	if p.paused() { // 止めたまま、新しい長さにする
+		p.pausedAt = now
+	}
 	return true
+}
+
+// paused は、一時停止中なら true を返す。
+func (p *pomodoro) paused() bool {
+	return !p.pausedAt.IsZero()
+}
+
+// pause は、一時停止する。
+func (p *pomodoro) pause(now time.Time) {
+	p.pausedAt = now
+}
+
+// resume は、続きから再開する。止まっていた長さだけ、終わる時刻を後ろにずらす。
+func (p *pomodoro) resume(now time.Time) {
+	p.endsAt = p.endsAt.Add(now.Sub(p.pausedAt))
+	p.pausedAt = time.Time{}
+}
+
+// skip は、いまの集中か休憩を、すぐに終わらせる。止まっていれば動かす。
+func (p *pomodoro) skip(now time.Time) {
+	p.endsAt, p.pausedAt = now, time.Time{}
 }
 
 // clock は、残り時間を "24:59" の形にする。
 func (p *pomodoro) clock(now time.Time) string {
+	if p.paused() {
+		now = p.pausedAt // 止めたときの残り時間のままにする
+	}
 	// 秒未満は切り上げる。始まりが 25:00、終わる直前が 00:01 になる
 	left := max(p.endsAt.Sub(now), 0)
 	sec := int((left + time.Second - 1) / time.Second)

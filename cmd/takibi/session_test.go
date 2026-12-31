@@ -100,7 +100,7 @@ func TestPromptFitsScreen(t *testing.T) {
 	}
 	text, _, _ := s.prompt.line(now)
 	questions := []string{timeQuestion("Work", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
-	for _, line := range append(questions, keyHint, helpText, text) {
+	for _, line := range append(questions, keyHint, workHint, helpText, text) {
 		if cells(line) > screenCols {
 			t.Errorf("幅が %d: %s", cells(line), line)
 		}
@@ -293,4 +293,70 @@ func TestPomodoroCount(t *testing.T) {
 	check("長さを変えたあと", "Work #3")
 	typeKeys(s, "pp\r\r", now)
 	check("鑑賞モードから戻ったあと", "Work #3")
+}
+
+// 止めているあいだは残り時間が減らず、再開すると続きから進むこと。
+func TestPause(t *testing.T) {
+	now := time.Now()
+	for _, m := range []mode{focus, rest} {
+		s := newTestSession(now)
+		if m == rest {
+			typeKeys(s, ":skip\r", now)
+			s.update(now)
+		}
+		later := now.Add(time.Minute)
+		left := s.timer.clock(later)
+		typeKeys(s, " ", later)
+		s.prompt.message = ""
+		later = later.Add(3 * time.Hour)
+		s.update(later)
+		if s.timer.mode != m || s.timer.clock(later) != left || !strings.Contains(s.render(later), "(paused)") {
+			t.Errorf("モード %v: 止まっていない: %s（%s のはず）", m, s.timer.clock(later), left)
+		}
+		typeKeys(s, ":pause\r", later)
+		if s.timer.paused() || s.timer.clock(later) != left {
+			t.Errorf("モード %v: 続きから再開しない: %s（%s のはず）", m, s.timer.clock(later), left)
+		}
+		if s.update(s.timer.endsAt); s.timer.mode == m {
+			t.Errorf("モード %v: 再開したあと、次へ進まない", m)
+		}
+	}
+}
+
+// 止めたまま長さを変えると、止まったままになること。skip すると、次が動き出すこと。
+func TestPauseThenChange(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, " ", now.Add(time.Minute))
+	later := now.Add(time.Hour)
+	typeKeys(s, ":work 50\r", later)
+	later = later.Add(time.Hour)
+	if got := s.timer.clock(later); got != "50:00" || !s.timer.paused() {
+		t.Errorf("長さを変えたあと: %s 停止=%v", got, s.timer.paused())
+	}
+	typeKeys(s, ":skip\r", later)
+	s.update(later)
+	if s.timer.mode != rest || s.timer.paused() || s.timer.clock(later.Add(time.Second)) != "04:59" {
+		t.Errorf("skip のあと、休憩が動き出さない: %s", s.timer.clock(later))
+	}
+}
+
+// stop でポモドーロをやめること。鑑賞モードでは、pause も stop もエラーになること。
+func TestStop(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, " :stop\r", now)
+	if !s.watching {
+		t.Error("鑑賞モードに戻らない")
+	}
+	for _, keys := range []string{" ", ":stop\r"} {
+		s.prompt.failed = false
+		if typeKeys(s, keys, now); !s.prompt.failed || !s.watching {
+			t.Errorf("鑑賞モードの %q がエラーにならない", keys)
+		}
+	}
+	typeKeys(s, "p\r\r", now) // 止めたままやめても、次は動いた状態で始まる
+	if s.watching || s.timer.paused() {
+		t.Error("止まったまま始まった")
+	}
 }

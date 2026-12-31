@@ -98,16 +98,19 @@ var digits = map[rune][5]string{
 
 // renderTimer は、残り時間を描く。集中中は炎の上に、休憩中は一番下の行に控えめに。
 func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
-	clock := p.clock(now)
+	clock, state, color := p.clock(now), "", "255;200;130"
+	if p.paused() {
+		state, color = " (paused)", "150;115;85" // 数字も暗くして、止まっていることを伝える
+	}
 	var sb strings.Builder
 
 	if p.mode == rest {
-		return l.bottomLine(fmt.Sprintf("Break %s | %d done", clock, p.done), statusColor, bg)
+		return l.bottomLine(fmt.Sprintf("Break %s | %d done%s", clock, p.done, state), statusColor, bg)
 	}
 
-	title := fmt.Sprintf("Work #%d", p.done+1) // 終わった数の次が、いまの回
-	fmt.Fprintf(&sb, "\x1b[%d;%dH%s\x1b[38;2;170;130;100m%s", l.timerRow, (l.cols-len(title))/2+1, bg, title)
-	sb.WriteString("\x1b[38;2;255;200;130m")
+	title := fmt.Sprintf("Work #%d%s", p.done+1, state) // 終わった数の次が、いまの回
+	sb.WriteString(l.centered(l.timerRow, title, "170;130;100", bg))
+	fmt.Fprintf(&sb, "\x1b[38;2;%sm", color)
 
 	// 炎と同じく1文字で縦2ピクセル描くので、5段の数字が3行に収まる
 	for i := 0; i < 5; i += 2 {
