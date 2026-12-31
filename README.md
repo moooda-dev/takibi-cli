@@ -1,13 +1,13 @@
 <div align="center">
 
+**日本語** | [English](README.en.md)
+
 # takibi-cli
 
 **PC の忙しさを、焚き火で眺めるターミナルアプリ**
 
 メモリを使うほど炎が大きくなり、CPU が忙しいほど揺れて火の粉が舞います。<br>
 ポモドーロタイマーとしても使えます。
-
-<sub>A terminal campfire that grows with your memory usage, with a built-in Pomodoro timer.</sub>
 
 [![バージョン](https://img.shields.io/github/v/tag/moooda-dev/takibi-cli?label=version&color=orange)](https://github.com/moooda-dev/takibi-cli/releases)
 [![Go のバージョン](https://img.shields.io/github/go-mod/go-version/moooda-dev/takibi-cli)](go.mod)
@@ -286,6 +286,8 @@ TUI のフレームワークは使わず、画面の制御を直接書いてい�
 go vet ./...
 go test ./...
 ```
+
+README を変えるときは、[日本語版](README.md)と[英語版](README.en.md)の両方を直してください。
 
 ## ライセンス
 
