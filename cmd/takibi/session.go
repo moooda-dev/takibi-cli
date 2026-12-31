@@ -18,6 +18,7 @@ type session struct {
 	timer  *pomodoro
 	fire   *scene
 	usage  *memory
+	cpu    cpu
 	sound  *sound
 	prompt prompt
 	screen painter
@@ -112,6 +113,8 @@ func (s *session) update(now time.Time) {
 		s.announce(now)
 	}
 	s.usage.update()
+	s.cpu.update()
+	s.fire.busy = s.cpu.busy()
 	s.fire.update(s.usage.level())
 	s.sound.update(s.mode(), s.usage.level())
 }
