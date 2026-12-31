@@ -109,6 +109,9 @@ func (s *session) setStars(arg string) (string, error) {
 // update は、1コマ進める。
 func (s *session) update(now time.Time) {
 	if !s.watching && s.timer.update(now) {
+		if s.timer.mode == rest && !s.skipped { // 飛ばした集中は数えない
+			s.timer.done++
+		}
 		s.relight()
 		s.announce(now)
 	}
@@ -168,7 +171,9 @@ func (s *session) watch(now time.Time) {
 // startPomodoro は、集中からポモドーロを始める。
 func (s *session) startPomodoro(focusFor, restFor time.Duration, now time.Time) {
 	s.watching = false
+	done := s.timer.done // 始め直しても、回数は引き継ぐ
 	s.timer = newPomodoro(now, focusFor, restFor)
+	s.timer.done = done
 	s.relight()
 	s.prompt.say(keyHint, false, now, 2*messageTime)
 }

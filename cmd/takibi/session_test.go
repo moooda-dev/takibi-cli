@@ -257,3 +257,40 @@ func TestTransparentToggle(t *testing.T) {
 		}
 	}
 }
+
+// やり終えた集中だけを数え、鑑賞モードをはさんでも、始め直しても、回数が残ること。
+func TestPomodoroCount(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	check := func(when, want string) {
+		t.Helper()
+		if out := s.render(now); !strings.Contains(out, want) {
+			t.Errorf("%s: %q が出ていない（終わった回数 %d）", when, want, s.timer.done)
+		}
+	}
+	next := func() { // いまの集中か休憩を、最後まで進める
+		now = s.timer.endsAt
+		s.update(now)
+		s.prompt.message = "" // 案内が消えたあとの表示を見る
+	}
+	check("始まり", "Work #1")
+	next()
+	check("1回目の休憩", "Break 05:00 | 1 done")
+	next()
+	check("2回目", "Work #2")
+
+	typeKeys(s, ":skip\r", now)
+	next()
+	check("2回目を飛ばした休憩", "| 1 done")
+	next()
+	check("飛ばしたあと", "Work #2")
+	next()
+	typeKeys(s, ":skip\r", now) // 休憩を飛ばしても、終わった回数は変わらない
+	next()
+	check("休憩を飛ばしたあと", "Work #3")
+
+	typeKeys(s, ":work 50\r", now)
+	check("長さを変えたあと", "Work #3")
+	typeKeys(s, "pp\r\r", now)
+	check("鑑賞モードから戻ったあと", "Work #3")
+}

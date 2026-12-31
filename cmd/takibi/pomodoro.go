@@ -31,6 +31,8 @@ type pomodoro struct {
 	endsAt time.Time
 
 	focusFor, restFor time.Duration // 集中と休憩の長さ
+
+	done int // 最後までやり終えた集中の回数
 }
 
 // newPomodoro は、集中から始まるポモドーロを作る。

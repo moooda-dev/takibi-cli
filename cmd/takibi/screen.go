@@ -102,10 +102,10 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 	var sb strings.Builder
 
 	if p.mode == rest {
-		return l.bottomLine("Break "+clock, statusColor, bg)
+		return l.bottomLine(fmt.Sprintf("Break %s | %d done", clock, p.done), statusColor, bg)
 	}
 
-	const title = "Work"
+	title := fmt.Sprintf("Work #%d", p.done+1) // 終わった数の次が、いまの回
 	fmt.Fprintf(&sb, "\x1b[%d;%dH%s\x1b[38;2;170;130;100m%s", l.timerRow, (l.cols-len(title))/2+1, bg, title)
 	sb.WriteString("\x1b[38;2;255;200;130m")
 
