@@ -99,7 +99,7 @@ func TestPromptFitsScreen(t *testing.T) {
 		s.press('a', now)
 	}
 	text, _, _ := s.prompt.line(now)
-	questions := []string{timeQuestion("集中", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
+	questions := []string{timeQuestion("Focus", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
 	for _, line := range append(questions, keyHint, helpText, text) {
 		if cells(line) > screenCols {
 			t.Errorf("幅が %d: %s", cells(line), line)

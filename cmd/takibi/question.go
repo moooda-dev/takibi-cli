@@ -36,9 +36,9 @@ func (s *session) reply(text string, now time.Time) {
 // askTimes は、集中と休憩の長さを順に聞いてから、ポモドーロを始める。
 func (s *session) askTimes() {
 	focusFor := s.timer.focusFor
-	s.ask(timeQuestion("集中", focusFor, func(d time.Duration, now time.Time) {
+	s.ask(timeQuestion("Focus", focusFor, func(d time.Duration, now time.Time) {
 		focusFor = d
-		s.ask(timeQuestion("休憩", s.timer.restFor, func(d time.Duration, now time.Time) {
+		s.ask(timeQuestion("Break", s.timer.restFor, func(d time.Duration, now time.Time) {
 			s.startPomodoro(focusFor, d, now)
 		}))
 	}))
@@ -47,7 +47,7 @@ func (s *session) askTimes() {
 // timeQuestion は、長さを聞く質問を作る。Enter だけなら current のまま。
 func timeQuestion(label string, current time.Duration, set func(time.Duration, time.Time)) question {
 	return question{
-		text:     fmt.Sprintf("%sは何分にしますか？（Enter で %s）", label, spell(current)),
+		text:     fmt.Sprintf("%s for how many minutes? (Enter for %s)", label, spell(current)),
 		fallback: current.String(),
 		answer: func(text string, now time.Time) error {
 			d, err := parseTime(text)
@@ -59,14 +59,14 @@ func timeQuestion(label string, current time.Duration, set func(time.Duration, t
 	}
 }
 
-// spell は、長さを "25分" や "1分30秒" の形にする。
+// spell は、長さを "25 min" や "1 min 30 sec" の形にする。
 func spell(d time.Duration) string {
 	min, sec := int(d/time.Minute), int(d%time.Minute/time.Second)
 	switch {
 	case sec == 0:
-		return fmt.Sprintf("%d分", min)
+		return fmt.Sprintf("%d min", min)
 	case min == 0:
-		return fmt.Sprintf("%d秒", sec)
+		return fmt.Sprintf("%d sec", sec)
 	}
-	return fmt.Sprintf("%d分%d秒", min, sec)
+	return fmt.Sprintf("%d min %d sec", min, sec)
 }

@@ -39,7 +39,7 @@ func layoutOf(m mode, cols, rows int) layout {
 
 // focusLayout は、集中中の配置。タイマーが主役で、焚き火はその下に小さく置く。
 func focusLayout(cols, rows int) layout {
-	const heading = 6 // 「集中」、空き、数字3行、空き
+	const heading = 6 // 見出し、空き、数字3行、空き
 	k := min(float64(cols)/screenCols, float64(rows)/screenRows, 1.6)
 	l := layout{
 		cols: cols, rows: rows, scale: k, woodSize: 8 * k,
@@ -96,10 +96,11 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 	var sb strings.Builder
 
 	if p.mode == rest {
-		return l.bottomLine("休憩 "+clock, "130;100;80", bg)
+		return l.bottomLine("Break "+clock, "130;100;80", bg)
 	}
 
-	fmt.Fprintf(&sb, "\x1b[%d;%dH%s\x1b[38;2;170;130;100m集中", l.timerRow, (l.cols-4)/2+1, bg)
+	const title = "Focus"
+	fmt.Fprintf(&sb, "\x1b[%d;%dH%s\x1b[38;2;170;130;100m%s", l.timerRow, (l.cols-len(title))/2+1, bg, title)
 	sb.WriteString("\x1b[38;2;255;200;130m")
 
 	// 炎と同じく1文字で縦2ピクセル描くので、5段の数字が3行に収まる
@@ -132,11 +133,11 @@ func (l layout) renderStatus(c *cpu, m *memory, apps []app, bg string) string {
 	}
 	text = c.label() + "  " + text // メモリの内訳とまぎれないよう、CPU は左に置く
 	if m.warning() {
-		text += " 残りわずか"
+		text += " (low)"
 		color = "255;70;40"
 	}
 	// 内訳は、画面の幅に入るところまで足す
-	separator := "｜"
+	separator := " | "
 	for _, a := range apps {
 		more := separator + a.label()
 		if cells(text+more) > l.cols {

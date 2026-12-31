@@ -14,16 +14,16 @@ import (
 const fps = 24 // 1秒あたりのコマ数
 
 func main() {
-	modeName := flag.String("mode", "", "watch（鑑賞）か pomodoro（省略すると watch。-focus か -break を付けると pomodoro）")
+	modeName := flag.String("mode", "", "start `mode`: watch or pomodoro (default watch, or pomodoro when -focus or -break is given)")
 	focusFor, restFor := focusTime, breakTime
-	flag.Func("focus", "集中の長さ。数字だけなら分、90s や 1h とも書ける（省略すると 25）", timeFlag(&focusFor))
-	flag.Func("break", "休憩の長さ。書き方は -focus と同じ（省略すると 5）", timeFlag(&restFor))
-	style := flag.String("firewood", "tipi", "薪の組み方（tipi: 円錐形、yagura: 井桁）")
-	soundPath := flag.String("sound", "", "焚き火の音の mp3（省略すると ~/.config/takibi/fire.mp3）")
-	volume := flag.Int("volume", 100, "音量（0〜100、0 で無音）")
-	transparent := flag.Bool("transparent", false, "背景を塗らず、ターミナルの透過や壁紙を見せる")
-	stars := flag.Bool("stars", true, "鑑賞モードで星空を出す（消すときは -stars=false）")
-	notifying := flag.Bool("notify", true, "集中と休憩の切り替わりを通知する（切るときは -notify=false）")
+	flag.Func("focus", "focus `length` in minutes, or like 90s or 1h (default 25)", timeFlag(&focusFor))
+	flag.Func("break", "break `length`, same format as -focus (default 5)", timeFlag(&restFor))
+	style := flag.String("firewood", "tipi", "firewood `style`: tipi (cone) or yagura (log cabin)")
+	soundPath := flag.String("sound", "", "mp3 `file` of a campfire sound (default ~/.config/takibi/fire.mp3)")
+	volume := flag.Int("volume", 100, "volume, 0 (silent) to 100")
+	transparent := flag.Bool("transparent", false, "leave the background unpainted to show the terminal behind the fire")
+	stars := flag.Bool("stars", true, "show the starry sky in watch mode (-stars=false to hide)")
+	notifying := flag.Bool("notify", true, "notify when focus or break ends (-notify=false to turn off)")
 	flag.Parse()
 
 	// 時間を指定していたら、ポモドーロを始めたいとみなす
@@ -36,7 +36,7 @@ func main() {
 		*modeName = "watch"
 	}
 	if *modeName != "watch" && *modeName != "pomodoro" {
-		fmt.Fprintf(os.Stderr, "モード %q はありません（watch か pomodoro を指定してください）\n", *modeName)
+		fmt.Fprintf(os.Stderr, "unknown mode %q (use watch or pomodoro)\n", *modeName)
 		os.Exit(2)
 	}
 	wood, err := findWood(*style)
@@ -46,7 +46,7 @@ func main() {
 	}
 	fireSound, err := openSound(*soundPath, clamp01(float64(*volume)/100))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "音を流せません:", err)
+		fmt.Fprintln(os.Stderr, "cannot play sound:", err)
 		os.Exit(1)
 	}
 
