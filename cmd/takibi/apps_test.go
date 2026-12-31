@@ -53,10 +53,12 @@ func TestStatusFitsScreen(t *testing.T) {
 	short := []app{{"One", 2 << 30}, {"Two", 500 << 20}}
 
 	for _, usage := range []float64{5, 72, 100} {
+		c := &cpu{}
+		c.set(usage)
 		for _, apps := range [][]app{nil, short, long} {
 			m := newMemory()
 			m.set(usage)
-			text := escape.ReplaceAllString(layoutOf(focus, 80, 24).renderStatus(m, apps, background(false)), "")
+			text := escape.ReplaceAllString(layoutOf(focus, 80, 24).renderStatus(c, m, apps, background(false)), "")
 			if cells(text) != 80 {
 				t.Errorf("幅が %d: %q", cells(text), text)
 			}
@@ -64,5 +66,16 @@ func TestStatusFitsScreen(t *testing.T) {
 				t.Errorf("1位のアプリが出ていない: %q", text)
 			}
 		}
+	}
+}
+
+// いちばん狭い画面でも、使用率と警告が切れずに収まること。
+func TestStatusFitsNarrowScreen(t *testing.T) {
+	c, m := &cpu{}, newMemory()
+	c.set(100)
+	m.set(100)
+	text := layoutOf(focus, minCols, minRows).renderStatus(c, m, nil, background(false))
+	if !strings.Contains(text, "CPU 100%  Memory 100% 残りわずか") {
+		t.Errorf("途中で切れている: %q", text)
 	}
 }

@@ -134,16 +134,17 @@ func TestPomodoroQuestions(t *testing.T) {
 	}
 }
 
-// メモリ使用率は、集中中と鑑賞モードで見え、休憩中は見えないこと。m で内訳だけ消えること。
+// CPU とメモリの使用率は、集中中と鑑賞モードで見え、休憩中は見えないこと。m で内訳だけ消えること。
 func TestMemoryIsShown(t *testing.T) {
 	now := time.Now()
 	s := newTestSession(now)
 	s.usage.set(72)
+	s.cpu.set(23.4)
 	s.apps = []app{{"Example", 2 << 30}}
 	check := func(when string, usage, apps bool) {
 		t.Helper()
 		out := s.render(now)
-		if strings.Contains(out, "メモリ 72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
+		if strings.Contains(out, "CPU 23%  Memory 72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
 			t.Errorf("%s: 使用率は %v、内訳は %v のはず", when, usage, apps)
 		}
 	}

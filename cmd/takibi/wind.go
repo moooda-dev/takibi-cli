@@ -6,6 +6,7 @@ import "math/rand"
 const (
 	leanPower   = 0.035 // 横から押す風の強さ
 	breathPower = 0.40  // 炎の高さの伸び縮みの強さ（0〜1）
+	gust        = 1.4   // CPU がとても忙しいとき、横風をどれだけ足すか（倍率）
 )
 
 // wander は、-1〜1 の間を気まぐれにさまよう値。
@@ -34,6 +35,7 @@ func (w *wander) next(shortest, longest int, ease float64) float64 {
 type wind struct {
 	lean, breath wander
 
+	busy float64 // CPU の忙しさ（0〜1）。大きいほど激しく揺らす
 	time float64 // 始まってからのコマ数
 	push float64 // いま横から押す力
 	loss float64 // 熱の失いやすさの倍率。1 より小さいと炎が伸びる
@@ -42,6 +44,6 @@ type wind struct {
 // blow は、風を1コマ進める。
 func (w *wind) blow() {
 	w.time++
-	w.push = leanPower * w.lean.next(12, 90, 0.07)
+	w.push = leanPower * (1 + gust*w.busy) * w.lean.next(12, 90, 0.07)
 	w.loss = 1 + breathPower*w.breath.next(5, 40, 0.15)
 }

@@ -1,4 +1,4 @@
-// takibi はターミナルで焚き火を燃やすポモドーロタイマー。炎の大きさはメモリ使用率で決まる。q か Ctrl+C で終了。
+// takibi はターミナルで焚き火を燃やすポモドーロタイマー。炎の大きさはメモリ使用率、揺れと火の粉は CPU 使用率で決まる。q か Ctrl+C で終了。
 package main
 
 import (
@@ -63,7 +63,7 @@ func main() {
 	// 終わるときに元へ戻す：色 → カーソル → 元の画面
 	defer fmt.Print("\x1b[0m\x1b[?25h\x1b[?1049l")
 
-	usageCh, appsCh := watchMemory(ctx), watchApps(ctx)
+	usageCh, cpuCh, appsCh := watchMemory(ctx), watchCPU(ctx), watchApps(ctx)
 	s := &session{
 		timer:     newPomodoro(time.Now(), focusFor, restFor),
 		usage:     newMemory(),
@@ -102,6 +102,8 @@ func main() {
 				s.press(key, now)
 			case u := <-usageCh:
 				s.usage.set(u)
+			case u := <-cpuCh:
+				s.cpu.set(u)
 			case s.apps = <-appsCh:
 			default:
 				break receive
