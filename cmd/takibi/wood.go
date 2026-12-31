@@ -54,9 +54,6 @@ func nextWood(name string) string {
 	return woodOrder[(i+1)%len(woodOrder)]
 }
 
-// woodLabels は、画面に出すときの名前。
-var woodLabels = map[string]string{"tipi": "ティピー", "yagura": "ヤグラ"}
-
 // findWood は、入力された名前から薪の組み方を探し、正式な名前を返す。
 func findWood(name string) (string, error) {
 	switch strings.ToLower(name) {
@@ -65,7 +62,7 @@ func findWood(name string) (string, error) {
 	case "yagura", "ヤグラ":
 		return "yagura", nil
 	}
-	return "", fmt.Errorf("薪の組み方 %q はありません（tipi か yagura を指定してください）", name)
+	return "", fmt.Errorf("Unknown firewood %q (use tipi or yagura)", name)
 }
 
 // woodPixel は、1ピクセルぶんの薪。

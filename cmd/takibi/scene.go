@@ -19,6 +19,7 @@ type scene struct {
 	usual float64 // 炎のいつもの明るさ。ゆっくり追いかける平均
 	light float64 // 照り返しの強さ。いつもどおりなら 1
 	level float64 // 炎の大きさ（0〜1）
+	busy  float64 // CPU の忙しさ（0〜1）。揺れと火の粉に効く
 }
 
 // newScene は、火をつけたばかりの焚き火を作る。
@@ -67,6 +68,7 @@ func (s *scene) setWood(logs []log) {
 // update は、焚き火を1コマ進める。level は炎の大きさ（0〜1）。
 func (s *scene) update(level float64) {
 	s.level = level
+	s.air.busy = s.busy
 	burn(s.heat, s.lay.flameAt(level), s.air, s.flow)
 	if s.sky != nil {
 		s.sky.update()
@@ -74,7 +76,7 @@ func (s *scene) update(level float64) {
 	drift(s.smoke, s.heat, s.flow)
 	spreadLight(s.glow, s.work, s.heat)
 	smolder(s.coals, level)
-	s.sparks = emit(s.sparks, s.lay.boxW, s.lay.boxH, s.lay.woodSize, level, s.flow.pace)
+	s.sparks = emit(s.sparks, s.lay.boxW, s.lay.boxH, s.lay.woodSize, level, s.busy, s.flow.pace)
 	s.sparks = fly(s.sparks, s.lay.boxW, s.flow)
 
 	// 炎がいつもより強ければ明るく、弱ければ暗く照らす

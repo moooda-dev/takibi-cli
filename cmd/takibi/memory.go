@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/mem"
@@ -54,6 +55,23 @@ func (m *memory) redness() float64 {
 // warning は、警告を出すべきなら true を返す。
 func (m *memory) warning() bool {
 	return m.known && m.smooth >= warnUsage
+}
+
+// percent は、"62%" の形にする。まだ調べられていなければ "--%"。
+func (m *memory) percent() string {
+	if !m.known {
+		return "--%"
+	}
+	// 切り捨てで表示する。「90%」と出たときには必ず警告も出ている
+	return fmt.Sprintf("%d%%", int(m.smooth))
+}
+
+// color は、使用率を表示する色を返す。警告のときは赤くする。
+func (m *memory) color() string {
+	if m.warning() {
+		return "255;70;40"
+	}
+	return statusColor
 }
 
 func clamp01(v float64) float64 {

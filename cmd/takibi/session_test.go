@@ -23,7 +23,7 @@ func TestCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	s := newTestSession(now)
 
-	typeKeys(s, ":focus 50\r", now)
+	typeKeys(s, ":work 50\r", now)
 	if got := s.timer.clock(now); got != "50:00" || s.prompt.failed {
 		t.Errorf("集中が50分にならない: %s（%s）", got, s.prompt.message)
 	}
@@ -42,7 +42,7 @@ func TestCommands(t *testing.T) {
 			t.Errorf("%s のあと: %s", c.line, s.wood)
 		}
 	}
-	typeKeys(s, ":memory off\r", now)
+	typeKeys(s, ":apps off\r", now)
 	if s.showApps {
 		t.Error("内訳が消えない")
 	}
@@ -55,7 +55,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"focus abc", "break -1", "firewood log", "notify x", "stars x", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"work abc", "focus abc", "break -1", "firewood log", "notify x", "stars x", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {
@@ -99,8 +99,8 @@ func TestPromptFitsScreen(t *testing.T) {
 		s.press('a', now)
 	}
 	text, _, _ := s.prompt.line(now)
-	questions := []string{timeQuestion("集中", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
-	for _, line := range append(questions, keyHint, helpText, text) {
+	questions := []string{timeQuestion("Work", 23*time.Hour+59*time.Minute+59*time.Second, nil).text}
+	for _, line := range append(questions, keyHint, workHint, helpText, text) {
 		if cells(line) > screenCols {
 			t.Errorf("幅が %d: %s", cells(line), line)
 		}
@@ -134,16 +134,17 @@ func TestPomodoroQuestions(t *testing.T) {
 	}
 }
 
-// メモリ使用率は、集中中と鑑賞モードで見え、休憩中は見えないこと。m で内訳だけ消えること。
+// CPU とメモリの使用率は、集中中と鑑賞モードで見え、休憩中は見えないこと。m で内訳だけ消えること。
 func TestMemoryIsShown(t *testing.T) {
 	now := time.Now()
 	s := newTestSession(now)
 	s.usage.set(72)
-	s.apps = []app{{"Example", 2 << 30}}
+	s.cpu.set(23.4)
+	s.apps = breakdown{cpu: []app{{"Example", "12%"}}, memory: []app{{"Example", "2.0GB"}}}
 	check := func(when string, usage, apps bool) {
 		t.Helper()
 		out := s.render(now)
-		if strings.Contains(out, "メモリ 72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
+		if strings.Contains(out, "CPU     23%") != usage || strings.Contains(out, "Memory  72%") != usage || strings.Contains(out, "Example 12%") != apps || strings.Contains(out, "Example 2.0GB") != apps {
 			t.Errorf("%s: 使用率は %v、内訳は %v のはず", when, usage, apps)
 		}
 	}
@@ -153,6 +154,11 @@ func TestMemoryIsShown(t *testing.T) {
 	check("鑑賞モード", true, true)
 	typeKeys(s, "m", now)
 	check("鑑賞モードで m", true, false)
+	s.prompt.start()
+	if out := s.render(now); !strings.Contains(out, "CPU 23%  Memory 72%") {
+		t.Error("入力中に使用率が見えない")
+	}
+	s.prompt.open = false
 	s.watching, s.showApps = false, true
 	s.timer.mode = rest
 	s.relight()
@@ -164,7 +170,7 @@ func TestSwitchModes(t *testing.T) {
 	now := time.Now()
 	s := newTestSession(now)
 	typeKeys(s, "p", now)
-	if s.mode() != watching || s.fire.lay != layoutOf(rest, 80, 24) {
+	if s.mode() != watching || s.fire.lay != layoutOf(watching, 80, 24) {
 		t.Fatal("鑑賞モードにならない")
 	}
 	later := now.Add(2 * focusTime)
@@ -249,5 +255,108 @@ func TestTransparentToggle(t *testing.T) {
 				t.Errorf("%d 回目、鑑賞=%v: 透過=%v、want %v", i+1, watching, got, want)
 			}
 		}
+	}
+}
+
+// やり終えた集中だけを数え、鑑賞モードをはさんでも、始め直しても、回数が残ること。
+func TestPomodoroCount(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	check := func(when, want string) {
+		t.Helper()
+		if out := s.render(now); !strings.Contains(out, want) {
+			t.Errorf("%s: %q が出ていない（終わった回数 %d）", when, want, s.timer.done)
+		}
+	}
+	next := func() { // いまの集中か休憩を、最後まで進める
+		now = s.timer.endsAt
+		s.update(now)
+		s.prompt.message = "" // 案内が消えたあとの表示を見る
+	}
+	check("始まり", "Work #1")
+	next()
+	check("1回目の休憩", "Break 05:00 | 1 done")
+	next()
+	check("2回目", "Work #2")
+
+	typeKeys(s, ":skip\r", now)
+	next()
+	check("2回目を飛ばした休憩", "| 1 done")
+	next()
+	check("飛ばしたあと", "Work #2")
+	next()
+	typeKeys(s, ":skip\r", now) // 休憩を飛ばしても、終わった回数は変わらない
+	next()
+	check("休憩を飛ばしたあと", "Work #3")
+
+	typeKeys(s, ":work 50\r", now)
+	check("長さを変えたあと", "Work #3")
+	typeKeys(s, "pp\r\r", now)
+	check("鑑賞モードから戻ったあと", "Work #3")
+}
+
+// 止めているあいだは残り時間が減らず、再開すると続きから進むこと。
+func TestPause(t *testing.T) {
+	now := time.Now()
+	for _, m := range []mode{focus, rest} {
+		s := newTestSession(now)
+		if m == rest {
+			typeKeys(s, ":skip\r", now)
+			s.update(now)
+		}
+		later := now.Add(time.Minute)
+		left := s.timer.clock(later)
+		typeKeys(s, " ", later)
+		s.prompt.message = ""
+		later = later.Add(3 * time.Hour)
+		s.update(later)
+		if s.timer.mode != m || s.timer.clock(later) != left || !strings.Contains(s.render(later), "(paused)") {
+			t.Errorf("モード %v: 止まっていない: %s（%s のはず）", m, s.timer.clock(later), left)
+		}
+		typeKeys(s, ":pause\r", later)
+		if s.timer.paused() || s.timer.clock(later) != left {
+			t.Errorf("モード %v: 続きから再開しない: %s（%s のはず）", m, s.timer.clock(later), left)
+		}
+		if s.update(s.timer.endsAt); s.timer.mode == m {
+			t.Errorf("モード %v: 再開したあと、次へ進まない", m)
+		}
+	}
+}
+
+// 止めたまま長さを変えると、止まったままになること。skip すると、次が動き出すこと。
+func TestPauseThenChange(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, " ", now.Add(time.Minute))
+	later := now.Add(time.Hour)
+	typeKeys(s, ":work 50\r", later)
+	later = later.Add(time.Hour)
+	if got := s.timer.clock(later); got != "50:00" || !s.timer.paused() {
+		t.Errorf("長さを変えたあと: %s 停止=%v", got, s.timer.paused())
+	}
+	typeKeys(s, ":skip\r", later)
+	s.update(later)
+	if s.timer.mode != rest || s.timer.paused() || s.timer.clock(later.Add(time.Second)) != "04:59" {
+		t.Errorf("skip のあと、休憩が動き出さない: %s", s.timer.clock(later))
+	}
+}
+
+// stop でポモドーロをやめること。鑑賞モードでは、pause も stop もエラーになること。
+func TestStop(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, " :stop\r", now)
+	if !s.watching {
+		t.Error("鑑賞モードに戻らない")
+	}
+	for _, keys := range []string{" ", ":stop\r"} {
+		s.prompt.failed = false
+		if typeKeys(s, keys, now); !s.prompt.failed || !s.watching {
+			t.Errorf("鑑賞モードの %q がエラーにならない", keys)
+		}
+	}
+	typeKeys(s, "p\r\r", now) // 止めたままやめても、次は動いた状態で始まる
+	if s.watching || s.timer.paused() {
+		t.Error("止まったまま始まった")
 	}
 }
