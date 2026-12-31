@@ -70,3 +70,15 @@ func spell(d time.Duration) string {
 	}
 	return fmt.Sprintf("%d min %d sec", min, sec)
 }
+
+// spellTotal は、合計の時間を "1 h 40 min" の形にする。1分以上なら、秒は省く。
+func spellTotal(d time.Duration) string {
+	if d < time.Minute {
+		return spell(d.Truncate(time.Second))
+	}
+	text := spell((d % time.Hour).Truncate(time.Minute))
+	if d >= time.Hour {
+		text = fmt.Sprintf("%d h %s", int(d/time.Hour), text)
+	}
+	return text
+}

@@ -46,6 +46,10 @@ func TestRenderStaysInScreen(t *testing.T) {
 				s.timer.mode = rest
 			}
 			s.relight()
+			if m == watching { // 桁の多い結果も、画面に収まること
+				s.timer.record = record{done: 100, worked: 100*time.Hour + 59*time.Minute, rested: time.Hour}
+				s.resultUntil = now.Add(time.Hour)
+			}
 			for i := 0; i < 5; i++ {
 				s.update(now)
 				for _, at := range move.FindAllStringSubmatch(s.render(now), -1) {

@@ -33,18 +33,31 @@ type pomodoro struct {
 
 	focusFor, restFor time.Duration // 集中と休憩の長さ
 
-	done int // 最後までやり終えた集中の回数
+	record            // 型の名前だけを書くと「埋め込み」になり、p.done のように直接使える
+	counted time.Time // ここまでの時間は、record に足してある
+}
+
+// record は、アプリを起動してからのポモドーロの記録。
+type record struct {
+	done           int           // 最後までやり終えた集中の回数
+	worked, rested time.Duration // 集中した時間と、休憩した時間。止めていたあいだは含まない
+}
+
+// worthShowing は、結果として見せるほどの記録があれば true を返す。
+func (r record) worthShowing() bool {
+	return r.done > 0 || r.worked >= time.Minute
 }
 
 // newPomodoro は、集中から始まるポモドーロを作る。
 func newPomodoro(now time.Time, focusFor, restFor time.Duration) *pomodoro {
-	return &pomodoro{mode: focus, endsAt: now.Add(focusFor), focusFor: focusFor, restFor: restFor}
+	return &pomodoro{mode: focus, endsAt: now.Add(focusFor), focusFor: focusFor, restFor: restFor, counted: now}
 }
 
 // update は、時間が来ていたら次のモードへ切り替える。切り替えたら true を返す。
 //
 // 現在時刻を引数でもらうので、テストで25分待たなくて済む。
 func (p *pomodoro) update(now time.Time) bool {
+	p.count(now)
 	if p.paused() || now.Before(p.endsAt) {
 		return false
 	}
@@ -54,6 +67,23 @@ func (p *pomodoro) update(now time.Time) bool {
 		p.mode, p.endsAt = focus, now.Add(p.focusFor)
 	}
 	return true
+}
+
+// count は、前に数えたときから now までの時間を、記録に足す。
+// 止めているあいだと、終わる時刻を過ぎたあと（PC のスリープ中など）は足さない。
+func (p *pomodoro) count(now time.Time) {
+	end := now
+	if p.endsAt.Before(now) {
+		end = p.endsAt
+	}
+	if spent := end.Sub(p.counted); spent > 0 && !p.paused() {
+		if p.mode == focus {
+			p.worked += spent
+		} else {
+			p.rested += spent
+		}
+	}
+	p.counted = now
 }
 
 // setLength は、モード m の長さを変える。
@@ -67,6 +97,7 @@ func (p *pomodoro) setLength(m mode, d time.Duration, now time.Time) bool {
 	if p.mode != m {
 		return false
 	}
+	p.count(now)
 	p.endsAt = now.Add(d)
 	if p.paused() { // 止めたまま、新しい長さにする
 		p.pausedAt = now
@@ -81,17 +112,20 @@ func (p *pomodoro) paused() bool {
 
 // pause は、一時停止する。
 func (p *pomodoro) pause(now time.Time) {
+	p.count(now)
 	p.pausedAt = now
 }
 
 // resume は、続きから再開する。止まっていた長さだけ、終わる時刻を後ろにずらす。
 func (p *pomodoro) resume(now time.Time) {
+	p.count(now)
 	p.endsAt = p.endsAt.Add(now.Sub(p.pausedAt))
 	p.pausedAt = time.Time{}
 }
 
 // skip は、いまの集中か休憩を、すぐに終わらせる。止まっていれば動かす。
 func (p *pomodoro) skip(now time.Time) {
+	p.count(now)
 	p.endsAt, p.pausedAt = now, time.Time{}
 }
 
