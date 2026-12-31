@@ -144,7 +144,7 @@ func TestMemoryIsShown(t *testing.T) {
 	check := func(when string, usage, apps bool) {
 		t.Helper()
 		out := s.render(now)
-		if strings.Contains(out, "CPU 23%  Memory 72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
+		if strings.Contains(out, "CPU     23%") != usage || strings.Contains(out, "Memory  72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
 			t.Errorf("%s: 使用率は %v、内訳は %v のはず", when, usage, apps)
 		}
 	}
@@ -154,6 +154,11 @@ func TestMemoryIsShown(t *testing.T) {
 	check("鑑賞モード", true, true)
 	typeKeys(s, "m", now)
 	check("鑑賞モードで m", true, false)
+	s.prompt.start()
+	if out := s.render(now); !strings.Contains(out, "CPU 23%  Memory 72%") {
+		t.Error("入力中に使用率が見えない")
+	}
+	s.prompt.open = false
 	s.watching, s.showApps = false, true
 	s.timer.mode = rest
 	s.relight()
@@ -165,7 +170,7 @@ func TestSwitchModes(t *testing.T) {
 	now := time.Now()
 	s := newTestSession(now)
 	typeKeys(s, "p", now)
-	if s.mode() != watching || s.fire.lay != layoutOf(rest, 80, 24) {
+	if s.mode() != watching || s.fire.lay != layoutOf(watching, 80, 24) {
 		t.Fatal("鑑賞モードにならない")
 	}
 	later := now.Add(2 * focusTime)

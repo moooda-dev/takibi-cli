@@ -6,9 +6,12 @@ import (
 	"time"
 )
 
+const statusColor = "130;100;80" // 使用率や休憩の残り時間の、控えめな色
+
 const (
 	screenCols, screenRows = 80, 24 // 標準的なターミナルの大きさ。ここでの見た目を基準にする
 	minCols, minRows       = 40, 14 // これより小さいと描けない
+	statusRows             = 2      // CPU とメモリの使用率を出す行数
 	maxScale               = 2.2    // 焚き火を拡大する上限。計算が重くなりすぎないようにする
 )
 
@@ -31,10 +34,13 @@ type layout struct {
 // layoutOf は、モードと画面の大きさ（文字）から、配置を決める。
 func layoutOf(m mode, cols, rows int) layout {
 	cols, rows = max(cols, minCols), max(rows, minRows)
-	if m == focus {
+	switch m {
+	case focus:
 		return focusLayout(cols, rows)
+	case watching:
+		return fullLayout(cols, rows, statusRows)
 	}
-	return fullLayout(cols, rows)
+	return fullLayout(cols, rows, 1) // 休憩中は、残り時間の1行だけ
 }
 
 // focusLayout は、集中中の配置。タイマーが主役で、焚き火はその下に小さく置く。
@@ -44,20 +50,20 @@ func focusLayout(cols, rows int) layout {
 	l := layout{
 		cols: cols, rows: rows, scale: k, woodSize: 8 * k,
 		width:  min(int(44*k), cols),
-		height: 2 * min(int(13*k), rows-1-heading),
+		height: 2 * min(int(13*k), rows-statusRows-heading),
 		small:  flame{width: 3.2 * k, cooling: 0.046},
 		big:    flame{width: 5.2 * k, cooling: 0.019},
 	}
 	// タイマーと焚き火をひとまとまりにして、上下左右の中央へ
-	l.timerRow = max((rows-1-heading-l.height/2)/2+1, 1)
+	l.timerRow = max((rows-statusRows-heading-l.height/2)/2+1, 1)
 	l.row, l.col = l.timerRow+heading, (cols-l.width)/2+1
 	l.boxW, l.boxH = l.width, l.height
 	return l
 }
 
-// fullLayout は、休憩中と鑑賞モードの配置。一番下の行だけを残して、画面いっぱいに広げる。
-func fullLayout(cols, rows int) layout {
-	l := layout{cols: cols, rows: rows, width: cols, height: 2 * (rows - 1), row: 1, col: 1}
+// fullLayout は、休憩中と鑑賞モードの配置。下の bottom 行だけを残して、画面いっぱいに広げる。
+func fullLayout(cols, rows, bottom int) layout {
+	l := layout{cols: cols, rows: rows, width: cols, height: 2 * (rows - bottom), row: 1, col: 1}
 	k := min(float64(cols)/screenCols, float64(l.height)/46, maxScale)
 	l.scale, l.woodSize = k, 17*k
 	l.small = flame{width: 5.8 * k, cooling: 0.027}
@@ -96,7 +102,7 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 	var sb strings.Builder
 
 	if p.mode == rest {
-		return l.bottomLine("Break "+clock, "130;100;80", bg)
+		return l.bottomLine("Break "+clock, statusColor, bg)
 	}
 
 	const title = "Focus"
@@ -124,40 +130,51 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 	return sb.String()
 }
 
-// renderStatus は、一番下の行に、CPU 使用率、メモリ使用率、メモリの内訳を描く。集中中と鑑賞モードで使う。
+// renderStatus は、下の2行に、CPU 使用率と、メモリ使用率とその内訳を描く。集中中と鑑賞モードで使う。
 func (l layout) renderStatus(c *cpu, m *memory, apps []app, bg string) string {
-	text, color := "Memory --%", "130;100;80"
-	if m.known {
-		// 切り捨てで表示する。「90%」と出たときには必ず警告も出ている
-		text = fmt.Sprintf("Memory %d%%", int(m.smooth))
-	}
-	text = c.label() + "  " + text // メモリの内訳とまぎれないよう、CPU は左に置く
+	// %-6s は6文字になるまで右を、%4s は4文字になるまで左を空白で埋める。これで上下の数字がそろう
+	upper := fmt.Sprintf("%-6s %4s", "CPU", c.percent())
+	lower := fmt.Sprintf("%-6s %4s", "Memory", m.percent())
 	if m.warning() {
-		text += " (low)"
-		color = "255;70;40"
+		lower += " (low)"
 	}
 	// 内訳は、画面の幅に入るところまで足す
 	separator := " | "
 	for _, a := range apps {
 		more := separator + a.label()
-		if cells(text+more) > l.cols {
+		if cells(lower+more) > l.cols {
 			break
 		}
-		text += more
+		lower += more
 		separator = " / "
 	}
+	// 同じ幅にしてから中央に置くと、2行の左端がそろう
+	upper += strings.Repeat(" ", cells(lower)-cells(upper))
+	return l.centered(l.rows-1, upper, statusColor, bg) + l.centered(l.rows, lower, m.color(), bg)
+}
 
-	return l.bottomLine(text, color, bg)
+// renderBrief は、下から2行目に使用率だけを描く。案内や入力欄が、一番下の行に出ているときに使う。
+func (l layout) renderBrief(c *cpu, m *memory, bg string) string {
+	text := "CPU " + c.percent() + "  Memory " + m.percent()
+	if m.warning() {
+		text += " (low)"
+	}
+	return l.centered(l.rows-1, text, m.color(), bg)
 }
 
 // bottomLine は、一番下の行の中央に text を描く。
-// 前より短くなっても古い文字が残らないよう、左右を空白で埋める。
 func (l layout) bottomLine(text, color, bg string) string {
+	return l.centered(l.rows, text, color, bg)
+}
+
+// centered は、上から row 行目の中央に text を描く。
+// 前より短くなっても古い文字が残らないよう、左右を空白で埋める。
+func (l layout) centered(row int, text, color, bg string) string {
 	text = shorten(text, l.cols)
 	space := l.cols - cells(text)
 	left := space / 2
 	return fmt.Sprintf("\x1b[%d;1H%s\x1b[38;2;%sm%s%s%s",
-		l.rows, bg, color, strings.Repeat(" ", left), text, strings.Repeat(" ", space-left))
+		row, bg, color, strings.Repeat(" ", left), text, strings.Repeat(" ", space-left))
 }
 
 // halfBlock は、上半分・下半分を塗るかどうかに合う文字を返す。

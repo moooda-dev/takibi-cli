@@ -15,7 +15,11 @@ func TestLayoutFits(t *testing.T) {
 			for _, m := range []mode{focus, rest, watching} {
 				l := layoutOf(m, cols, rows)
 				bottom := l.row + l.height/2 - 1
-				if l.col < 1 || l.row < 1 || l.col+l.width-1 > w || bottom > h-1 || l.height%2 != 0 {
+				free := statusRows // 絵の下に空けておく行数
+				if m == rest {
+					free = 1
+				}
+				if l.col < 1 || l.row < 1 || l.col+l.width-1 > w || bottom > h-free || l.height%2 != 0 {
 					t.Fatalf("%d×%d: 絵がはみ出している: %+v", cols, rows, l)
 				}
 				if l.boxX < 0 || l.boxY < 0 || l.boxX+l.boxW > l.width || l.boxY+l.boxH != l.height {

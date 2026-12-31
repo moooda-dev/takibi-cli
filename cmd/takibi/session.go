@@ -441,9 +441,12 @@ func (s *session) frame(now time.Time) string {
 		if s.prompt.open {
 			text = tail(text, lay.cols) // 打っているところが見えるようにする
 		}
+		if s.mode() != rest { // 使用率は、1行にまとめて上に残す
+			out += lay.renderBrief(&s.cpu, s.usage, bg)
+		}
 		return out + lay.bottomLine(text, color, bg)
 	}
-	if s.mode() != rest { // 休憩中は、この行に残り時間が出ている
+	if s.mode() != rest { // 休憩中は、一番下の行に残り時間が出ている
 		apps := s.apps
 		if !s.showApps {
 			apps = nil
