@@ -19,7 +19,7 @@ func TestAnnounce(t *testing.T) {
 	s.update(now.Add(time.Second))
 	now = now.Add(breakTime)
 	s.update(now)
-	want := []string{"takibi | Focus finished Take a break for 5 min", "takibi | Break finished Focus for 25 min"}
+	want := []string{"takibi | Work finished Take a break for 5 min", "takibi | Break finished Work for 25 min"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

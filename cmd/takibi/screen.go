@@ -105,7 +105,7 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 		return l.bottomLine("Break "+clock, statusColor, bg)
 	}
 
-	const title = "Focus"
+	const title = "Work"
 	fmt.Fprintf(&sb, "\x1b[%d;%dH%s\x1b[38;2;170;130;100m%s", l.timerRow, (l.cols-len(title))/2+1, bg, title)
 	sb.WriteString("\x1b[38;2;255;200;130m")
 
