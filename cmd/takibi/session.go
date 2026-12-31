@@ -31,10 +31,10 @@ type session struct {
 	question *question // 答えを待っている質問。なければ nil
 	cleared  bool      // 画面を消してから描くべきなら true
 
-	wood      string // 薪の組み方の名前
-	soundPath string // -sound で指定された音源
-	apps      []app  // メモリを多く使っているアプリ
-	showApps  bool
+	wood      string    // 薪の組み方の名前
+	soundPath string    // -sound で指定された音源
+	apps      breakdown // CPU とメモリを多く使っているアプリ
+	showApps  bool      // 内訳を出すなら true
 	quit      bool
 
 	notify    func(title, body string) // 通知を出す関数
@@ -286,7 +286,7 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		return s.setNotify(arg)
 	case "transparent", "t":
 		return s.setTransparent(arg)
-	case "memory", "m":
+	case "apps", "memory", "m": // memory は、メモリの内訳だけだったころの名前
 		switch arg {
 		case "on":
 			s.showApps = true
@@ -295,12 +295,12 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		case "":
 			s.showApps = !s.showApps
 		default:
-			return "", errors.New("Use memory on or memory off")
+			return "", errors.New("Use apps on or apps off")
 		}
 		if s.showApps {
-			return "Memory breakdown on", nil
+			return "App breakdown on", nil
 		}
-		return "Memory breakdown off", nil
+		return "App breakdown off", nil
 	case "help", "h", "?":
 		return helpText, nil
 	case "quit", "q", "exit":
@@ -449,7 +449,7 @@ func (s *session) frame(now time.Time) string {
 	if s.mode() != rest { // 休憩中は、一番下の行に残り時間が出ている
 		apps := s.apps
 		if !s.showApps {
-			apps = nil
+			apps = breakdown{}
 		}
 		out += lay.renderStatus(&s.cpu, s.usage, apps, bg)
 	}

@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
 	"sync"
 	"unsafe"
 
@@ -45,4 +47,19 @@ func processMemory(pid int32) (uint64, error) {
 		return 0, fmt.Errorf("cannot inspect process %d", pid)
 	}
 	return info.footprint, nil
+}
+
+// cpuTimes は、全部のプロセスの、これまでに使った CPU 時間を調べる。
+//
+// proc_pid_rusage では、ほかの利用者や管理者のプロセスを調べられない。
+// 全部を見る権限を持つ、macOS に最初から入っている ps に聞く。
+// ps なら、動いているあいだに実行ファイルが消えたアプリ（更新したあとなど）の名前もわかる。
+func cpuTimes() (map[int32]cpuTime, error) {
+	command := exec.Command("/bin/ps", "-Awwo", "pid=,time=,comm=")
+	command.Env = append(os.Environ(), "LC_ALL=C") // 小数点が「,」になる地域でも読めるようにする
+	out, err := command.Output()
+	if err != nil {
+		return nil, err
+	}
+	return parsePS(string(out)), nil
 }

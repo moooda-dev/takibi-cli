@@ -42,7 +42,7 @@ func TestCommands(t *testing.T) {
 			t.Errorf("%s のあと: %s", c.line, s.wood)
 		}
 	}
-	typeKeys(s, ":memory off\r", now)
+	typeKeys(s, ":apps off\r", now)
 	if s.showApps {
 		t.Error("内訳が消えない")
 	}
@@ -140,11 +140,11 @@ func TestMemoryIsShown(t *testing.T) {
 	s := newTestSession(now)
 	s.usage.set(72)
 	s.cpu.set(23.4)
-	s.apps = []app{{"Example", 2 << 30}}
+	s.apps = breakdown{cpu: []app{{"Example", "12%"}}, memory: []app{{"Example", "2.0GB"}}}
 	check := func(when string, usage, apps bool) {
 		t.Helper()
 		out := s.render(now)
-		if strings.Contains(out, "CPU     23%") != usage || strings.Contains(out, "Memory  72%") != usage || strings.Contains(out, "Example 2.0GB") != apps {
+		if strings.Contains(out, "CPU     23%") != usage || strings.Contains(out, "Memory  72%") != usage || strings.Contains(out, "Example 12%") != apps || strings.Contains(out, "Example 2.0GB") != apps {
 			t.Errorf("%s: 使用率は %v、内訳は %v のはず", when, usage, apps)
 		}
 	}

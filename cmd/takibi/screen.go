@@ -130,27 +130,35 @@ func (l layout) renderTimer(p *pomodoro, now time.Time, bg string) string {
 	return sb.String()
 }
 
-// renderStatus は、下の2行に、CPU 使用率と、メモリ使用率とその内訳を描く。集中中と鑑賞モードで使う。
-func (l layout) renderStatus(c *cpu, m *memory, apps []app, bg string) string {
+// renderStatus は、下の2行に、CPU とメモリの使用率と、それぞれの内訳を描く。集中中と鑑賞モードで使う。
+func (l layout) renderStatus(c *cpu, m *memory, apps breakdown, bg string) string {
 	// %-6s は6文字になるまで右を、%4s は4文字になるまで左を空白で埋める。これで上下の数字がそろう
 	upper := fmt.Sprintf("%-6s %4s", "CPU", c.percent())
 	lower := fmt.Sprintf("%-6s %4s", "Memory", m.percent())
 	if m.warning() {
 		lower += " (low)"
 	}
-	// 内訳は、画面の幅に入るところまで足す
+	upper, lower = l.addApps(upper, apps.cpu), l.addApps(lower, apps.memory)
+
+	// 同じ幅にしてから中央に置くと、2行の左端がそろう
+	width := max(cells(upper), cells(lower))
+	upper += strings.Repeat(" ", width-cells(upper))
+	lower += strings.Repeat(" ", width-cells(lower))
+	return l.centered(l.rows-1, upper, statusColor, bg) + l.centered(l.rows, lower, m.color(), bg)
+}
+
+// addApps は、text の後ろに、画面の幅に入るところまで内訳を足す。
+func (l layout) addApps(text string, apps []app) string {
 	separator := " | "
 	for _, a := range apps {
 		more := separator + a.label()
-		if cells(lower+more) > l.cols {
+		if cells(text+more) > l.cols {
 			break
 		}
-		lower += more
+		text += more
 		separator = " / "
 	}
-	// 同じ幅にしてから中央に置くと、2行の左端がそろう
-	upper += strings.Repeat(" ", cells(lower)-cells(upper))
-	return l.centered(l.rows-1, upper, statusColor, bg) + l.centered(l.rows, lower, m.color(), bg)
+	return text
 }
 
 // renderBrief は、下から2行目に使用率だけを描く。案内や入力欄が、一番下の行に出ているときに使う。
