@@ -35,7 +35,7 @@ func TestCoalsGlowMoreWithLevel(t *testing.T) {
 	total := func(level float64) float64 {
 		sum := 0.0
 		for i := 0; i < 200; i++ {
-			smolder(coals, level)
+			smolder(coals, level, 1)
 			for _, c := range coals {
 				sum += c.glow
 			}

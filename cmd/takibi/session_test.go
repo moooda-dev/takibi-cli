@@ -55,7 +55,7 @@ func TestCommands(t *testing.T) {
 // 間違ったコマンドはエラーを出し、何も変えないこと。
 func TestBadCommands(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, line := range []string{"work abc", "focus abc", "break -1", "firewood log", "notify x", "stars x", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
+	for _, line := range []string{"work abc", "focus abc", "break -1", "firewood log", "notify x", "stars x", "fire", "sound x", "transparent x", "volume 101", "volume", "memory x", "nothing"} {
 		s := newTestSession(now)
 		typeKeys(s, ":"+line+"\r", now)
 		if !s.prompt.failed || s.prompt.message == "" {
@@ -429,5 +429,46 @@ func TestSpellTotal(t *testing.T) {
 		if got := spellTotal(d); got != want {
 			t.Errorf("%v: got %q, want %q", d, got, want)
 		}
+	}
+}
+
+// f と fire で消したりつけたりできること。画面の大きさが変わっても、消えたままなこと。
+// ポモドーロ中は消せないこと。
+func TestFireCommand(t *testing.T) {
+	now := time.Now()
+	s := newTestSession(now)
+	typeKeys(s, "f", now)
+	if !s.prompt.failed || s.fire.stage.phase != burning {
+		t.Error("ポモドーロ中に消えた")
+	}
+	typeKeys(s, "p", now)
+	for _, c := range []struct {
+		keys string
+		lit  bool
+	}{{"f", false}, {"f", true}, {":fire off\r", false}, {":fire off\r", false}, {":fire on\r", true}, {":fire on\r", true}, {":fire\r", false}} {
+		typeKeys(s, c.keys, now)
+		if got := s.fire.stage.phase != dying; got != c.lit || s.prompt.failed {
+			t.Errorf("%q: 燃えている=%v（%s）", c.keys, got, s.prompt.message)
+		}
+	}
+	run(s.fire, 15)
+	s.resize(100, 30, now)
+	s.resize(100, 30, now.Add(time.Second))
+	if s.cols != 100 || s.fire.stage.phase != dying || heatOf(s.fire) > 0 {
+		t.Error("画面の大きさを変えたら、火がついた")
+	}
+	s.usage.set(72)
+	s.prompt.message = ""
+	if !strings.Contains(s.render(now), "Memory  72%") {
+		t.Error("消えているあいだ、使用率が見えない")
+	}
+	typeKeys(s, "f", now) // 灰になったあとなら、薪を組むところから始まる
+	typeKeys(s, "f", now)
+	if !s.fire.stage.stacking() || !s.prompt.failed {
+		t.Error("薪を組んでいる途中で消えた、または組み始めない")
+	}
+	typeKeys(s, "p\r\r", now) // ポモドーロは、いつも燃えている状態で始まる
+	if s.fire.stage.phase != burning {
+		t.Error("ポモドーロを始めても、火がつかない")
 	}
 }

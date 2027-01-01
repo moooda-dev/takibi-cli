@@ -70,11 +70,12 @@ type woodPixel struct {
 	covered bool    // 薪があるか
 	tone    float64 // 木肌の明るさ。木目・ふちの影・炎に向いた面の明るさを含む
 	char    float64 // 焦げ具合（0〜1）
+	ash     float64 // 灰になった割合（0〜1）
 	crack   float64 // 割れ目の深さ（0〜1）。深いほど中の熾火が見える
 }
 
 // newWood は、薪を w×h のグリッドに描いたものを作る。size は組み全体の高さ（ピクセル）。
-// 薪は動かないので、モードが変わったときに1回だけ作ればよい。
+// 燃えているあいだは薪が動かないので、1回だけ作ればよい。崩れる途中では、毎コマ作り直す。
 func newWood(logs []log, w, h int, size float64) [][]woodPixel {
 	wood := make([][]woodPixel, h)
 	for y := range wood {
@@ -88,8 +89,11 @@ func newWood(logs []log, w, h int, size float64) [][]woodPixel {
 		x2, y2 := center+l.tipX*size, ground-l.tipY*size
 		radius := max(l.thick*size/2, 0.55) // 細すぎると線が途切れる
 
-		for y := range wood {
-			for x := range wood[y] {
+		// 薪が入る範囲だけを調べる
+		top, bottom := int(min(y1, y2)-radius), int(max(y1, y2)+radius)+1
+		left, right := int(min(x1, x2)-radius), int(max(x1, x2)+radius)+1
+		for y := max(top, 0); y <= min(bottom, h-1); y++ {
+			for x := max(left, 0); x <= min(right, w-1); x++ {
 				along, side := position(float64(x), float64(y), x1, y1, x2, y2)
 				edge := math.Abs(side) / radius // 薪の芯で 0、ふちで 1
 				if edge > 1 {
@@ -164,6 +168,7 @@ func (p woodPixel) cover(fire rgb, light, ember float64) rgb {
 	}
 	visible := 1 - clamp01(fire.r/200)
 	skin := mix(bark, (1-p.char)*p.tone*light, charred, p.char*light)
+	skin = mix(skin, 1-p.ash, coldAsh, p.ash*p.tone)
 	// 割れ目の熾火は自分で光るので、炎越しでも見える
 	inside := colorOf(p.crack * ember * 0.42)
 	seen := rgb{fire.r * flameOverWood.r, fire.g * flameOverWood.g, fire.b * flameOverWood.b}

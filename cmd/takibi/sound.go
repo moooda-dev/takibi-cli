@@ -85,12 +85,13 @@ func openSound(path string, master float64) (*sound, error) {
 	return s, nil
 }
 
-// update は、音量を1コマぶん目標へ近づける。level は炎の大きさ（0〜1）。
-func (s *sound) update(m mode, level float64) {
+// update は、音量を1コマぶん目標へ近づける。level は炎の大きさ、power は火の強さ（どちらも 0〜1）。
+// 火が消えると、音も消える。
+func (s *sound) update(m mode, level, power float64) {
 	if s == nil {
 		return
 	}
-	s.volume += (s.target(m, level) - s.volume) * 0.04
+	s.volume += (s.target(m, level)*power - s.volume) * 0.04
 	s.player.SetVolume(s.volume)
 }
 
