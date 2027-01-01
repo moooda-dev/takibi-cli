@@ -37,19 +37,24 @@ func newCoals(w, h int, size float64) []coal {
 }
 
 // smolder は、熾火の明滅を1コマ進める。level（0〜1）が大きいほど多くの粒が光る。
-func smolder(coals []coal, level float64) {
+// ember は熾火の強さ（0〜1）。火が消えると 0 に近づく。
+func smolder(coals []coal, level, ember float64) {
 	hot := 0.35 + 0.5*level
 	for i := range coals {
 		c := &coals[i] // コピーではなく本物を書き換えるため、ポインタで受け取る
 		breath := c.pulse.next(20, 80, 0.05)
-		c.glow = clamp01((hot-c.rank)*2.5) * (0.65 + 0.35*breath)
+		c.glow = clamp01((hot-c.rank)*2.5) * (0.65 + 0.35*breath) * ember
 	}
 }
 
-var ash = rgb{58, 52, 48}
+var (
+	ash     = rgb{58, 52, 48}  // 熾火にまじる灰
+	coldAsh = rgb{100, 96, 95} // 燃え尽きて、冷えた灰
+)
 
-// color は、熾火の色を返す。light は炎の照り返しの強さ。
-func (c *coal) color(light float64) rgb {
+// color は、熾火の色を返す。light は炎の照り返しの強さ、cold は冷えた灰になった割合（0〜1）。
+func (c *coal) color(light, cold float64) rgb {
 	// 熾火は炎ほど白くならない。いちばん強くてもオレンジまで
-	return mix(ash, c.tone*light*(1-c.glow), colorOf(c.glow*0.36), 1)
+	gray := mix(ash, light*(1-cold), coldAsh, cold) // 冷えた灰は、炎がなくても白く見える
+	return mix(gray, c.tone*(1-c.glow), colorOf(c.glow*0.36), 1)
 }
