@@ -462,6 +462,11 @@ func TestFireCommand(t *testing.T) {
 	if !strings.Contains(s.render(now), "Memory  72%") {
 		t.Error("消えているあいだ、使用率が見えない")
 	}
+	typeKeys(s, "f", now) // 灰になったあとなら、薪を組むところから始まる
+	typeKeys(s, "f", now)
+	if !s.fire.stage.stacking() || !s.prompt.failed {
+		t.Error("薪を組んでいる途中で消えた、または組み始めない")
+	}
 	typeKeys(s, "p\r\r", now) // ポモドーロは、いつも燃えている状態で始まる
 	if s.fire.stage.phase != burning {
 		t.Error("ポモドーロを始めても、火がつかない")

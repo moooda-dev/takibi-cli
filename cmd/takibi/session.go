@@ -133,8 +133,12 @@ func (s *session) setFire(arg string) (string, error) {
 	case on == lit:
 		return "The fire is already out", nil
 	case on:
-		s.fire.rekindle()
+		if s.fire.kindle() {
+			return "Stacking the firewood", nil
+		}
 		return "Fire on", nil
+	case s.fire.stage.stacking():
+		return "", errors.New("Wait until the fire is lit")
 	}
 	s.fire.extinguish()
 	return "Putting the fire out (f to light it again)", nil
@@ -156,7 +160,7 @@ func (s *session) update(now time.Time) {
 	s.cpu.update()
 	s.fire.busy = s.cpu.busy()
 	s.fire.update(s.usage.level())
-	s.sound.update(s.mode(), s.usage.level(), s.fire.stage.power())
+	s.sound.update(s.mode(), s.usage.level(), s.fire.stage.levels().power)
 }
 
 // announce は、集中と休憩が切り替わったことを知らせる。
