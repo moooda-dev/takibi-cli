@@ -182,6 +182,10 @@ In v0.1.0, `work` and `-work` were called `focus` and `-focus`. The old names st
 
 ## Customization
 
+### Putting out and lighting the fire
+
+In watch mode, press `f` to put the fire out. The flames shrink, smoke rises, and the firewood collapses into ash. Press it again to stack new firewood, log by log, and light it. You can pick the stack with `w`. The CPU and memory numbers stay visible while the fire is out.
+
 ### Firewood
 
 Switch with `w` or `:firewood`.
