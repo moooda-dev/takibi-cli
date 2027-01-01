@@ -131,6 +131,7 @@ takibi -work 50 -break 10
 | `w` | Change the firewood stack (tipi ↔ yagura) |
 | `s` | Turn the sound on or off |
 | `n` | Show or hide the stars (watch mode) |
+| `f` | Put the fire out or light it again (watch mode) |
 | `t` | Turn the transparent background on or off |
 | `m` | Show or hide the per-app breakdown |
 | `q` / Ctrl+C | Quit |
@@ -152,6 +153,7 @@ Press `:` to open the prompt at the bottom. Enter runs the command and Esc cance
 | `sound` | Toggle the sound, or set it with `sound off` |
 | `notify` | Toggle notifications, or set them with `notify off` |
 | `stars` | Toggle the stars, or set them with `stars off` |
+| `fire` | Put the fire out or light it again, or set it with `fire off` (watch mode) |
 | `transparent` | Toggle the transparent background, or set it with `transparent on` |
 | `volume 50` | Set the volume (0–100) |
 | `apps off` | Hide the per-app breakdown (`on` brings it back) |

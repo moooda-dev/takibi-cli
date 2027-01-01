@@ -31,11 +31,11 @@ func newGrid(w, h int) [][]float64 {
 	return grid
 }
 
-// burn は、炎を1コマ進める。
+// burn は、炎を1コマ進める。power は火元の強さ（0〜1）。
 // スライスを渡しているので、ここで書き換えた中身は呼び出し元にも反映される。
-func burn(heat [][]float64, f flame, air *wind, flow *fluid) {
+func burn(heat [][]float64, f flame, power float64, air *wind, flow *fluid) {
 	air.blow()
-	ignite(heat, f, air)
+	ignite(heat, f, power, air)
 	ruffle(heat, air, flow)
 	flow.step(heat, air.push)
 	flow.carry(heat)
@@ -43,7 +43,7 @@ func burn(heat [][]float64, f flame, air *wind, flow *fluid) {
 }
 
 // ignite は、一番下の数段に熱を置く。ここが火元。
-func ignite(heat [][]float64, f flame, air *wind) {
+func ignite(heat [][]float64, f flame, power float64, air *wind) {
 	center := float64(len(heat[0])-1) / 2
 	depth := 1 + int(f.width/5)
 
@@ -55,7 +55,7 @@ func ignite(heat [][]float64, f flame, air *wind) {
 			// 火元の強いところが、ゆっくり移り変わる
 			mountain *= 0.6 + 0.6*noise(float64(x)/f.width*2, air.time*0.05)
 
-			hot := min(mountain, 1) * (1 - flicker*rand.Float64())
+			hot := min(mountain, 1) * (1 - flicker*rand.Float64()) * power
 			heat[y][x] = max(heat[y][x], hot)
 		}
 	}

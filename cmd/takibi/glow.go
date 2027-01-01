@@ -11,6 +11,7 @@ const (
 var (
 	glowColor  = rgb{255, 105, 35}
 	smokeColor = rgb{72, 60, 52}
+	fumeColor  = rgb{158, 160, 168} // 火が消えたあとの、白い煙
 )
 
 // spreadLight は、炎の明るさを大きくぼかして、まわりの空気に広がる光を作る。
@@ -81,6 +82,44 @@ func drift(smoke, heat [][]float64, flow *fluid) {
 				smoke[y][x] += birth
 			}
 			smoke[y][x] = min(smoke[y][x]*stay, 1)
+		}
+	}
+}
+
+// fume は、火が消えたあとの煙を1コマ進める。高さ top（上から数えたピクセル）のあたりから昇らせる。
+// power は煙の強さ（0〜1）、k は標準の大きさに対する倍率、time は始まってからのコマ数。
+func fume(smoke [][]float64, flow *fluid, top int, power, k, time float64) {
+	h, w, pace := len(smoke), len(smoke[0]), flow.pace
+	time /= pace
+	row := make([]float64, w)
+	for y := range smoke {
+		climb := clamp01(float64(top-y) / (22 * k)) // 出どころで 0、高く昇ると 1
+		fy := float64(y) / k
+		// 昇るほど大きく蛇行し、細かく乱れる
+		bend := noise(3.7, fy*0.085+time*0.055)*2 - 1
+		copy(row, smoke[y])
+		for x := range smoke[y] {
+			fx := float64(x) / k
+			curl := noise(fx*0.17+50, fy*0.17+time*0.1)*2 - 1
+			flow.u[y][x] += power * climb * (0.085*bend + 0.11*curl)
+			flow.v[y][x] -= power * buoyancy * 0.2 * min(row[x], 0.8) // 残った熱で昇る
+			if y >= top {
+				continue
+			}
+			// まわりへ薄く広がり、ところどころちぎれる
+			smoke[y][x] += 0.1 * power * clamp01(climb*1.5) / pace * (at(row, x-1) + at(row, x+1) - 2*row[x])
+			hole := noise(fx*0.28+90, fy*0.16+time*0.085)
+			smoke[y][x] *= 1 - power*0.16*max(hole-0.42, 0)*(0.5+climb)/pace
+		}
+	}
+
+	// 煙の出どころ。ゆっくり横に動き、濃さもむらになる
+	center := float64(w-1)/2 + 2.5*k*(noise(time*0.05, 9)*2-1)
+	reach := int(3 * k)
+	for y := max(top-reach, 0); y <= min(top+reach, h-1); y++ {
+		for x := range smoke[y] {
+			d := (float64(x) - center) / (1.7 * k)
+			smoke[y][x] += 0.17 / pace * power * math.Exp(-d*d) * (0.15 + 1.4*noise(float64(x)/k*0.4, time*0.09))
 		}
 	}
 }

@@ -71,7 +71,7 @@ func TestOpenSoundWithoutFile(t *testing.T) {
 	if s != nil || err != nil {
 		t.Errorf("音源がなければ無音で動くはず: %v %v", s, err)
 	}
-	s.update(focus, 1) // 無音でも落ちないこと
+	s.update(focus, 1, 1) // 無音でも落ちないこと
 
 	if _, err := openSound(filepath.Join(t.TempDir(), "none.mp3"), 1); err == nil {
 		t.Error("指定したファイルがないのにエラーにならない")

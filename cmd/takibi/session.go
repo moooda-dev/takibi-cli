@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	keyHint  = "<:> command  <p> pomodoro  <w> wood  <n> stars  <s> sound  <t> clear  <q> quit"
+	keyHint  = "<:> command  <p> pomodoro  <w> wood  <n> stars  <s> sound  <f> fire  <q> quit"
 	workHint = "<:> command  <space> pause  <p> stop  <w> wood  <s> sound  <t> clear  <q> quit"
-	helpText = "pomodoro work break pause skip stop wood stars sound volume transparent notify"
+	helpText = "pomodoro work break pause skip stop wood stars sound volume clear notify fire"
 )
 
 const resultTime = 12 * time.Second // ポモドーロの結果を出しておく長さ
@@ -111,6 +111,35 @@ func (s *session) setStars(arg string) (string, error) {
 	return "Stars on", nil
 }
 
+// setFire は、鑑賞モードの焚き火を消したり、つけたりする。arg が空なら、いまと逆にする。
+func (s *session) setFire(arg string) (string, error) {
+	if !s.watching {
+		return "", errors.New("Only available in watch mode")
+	}
+	lit := s.fire.stage.phase != dying
+	on := !lit
+	switch arg {
+	case "":
+	case "on":
+		on = true
+	case "off":
+		on = false
+	default:
+		return "", errors.New("Use fire on or fire off")
+	}
+	switch {
+	case on == lit && on:
+		return "The fire is already burning", nil
+	case on == lit:
+		return "The fire is already out", nil
+	case on:
+		s.fire.rekindle()
+		return "Fire on", nil
+	}
+	s.fire.extinguish()
+	return "Putting the fire out (f to light it again)", nil
+}
+
 // update は、1コマ進める。
 func (s *session) update(now time.Time) {
 	if !s.watching && s.timer.update(now) {
@@ -127,7 +156,7 @@ func (s *session) update(now time.Time) {
 	s.cpu.update()
 	s.fire.busy = s.cpu.busy()
 	s.fire.update(s.usage.level())
-	s.sound.update(s.mode(), s.usage.level())
+	s.sound.update(s.mode(), s.usage.level(), s.fire.stage.power())
 }
 
 // announce は、集中と休憩が切り替わったことを知らせる。
@@ -255,6 +284,8 @@ func (s *session) press(key byte, now time.Time) {
 		s.enter("stars", now)
 	case 't':
 		s.enter("transparent", now)
+	case 'f':
+		s.enter("fire", now)
 	case 'm':
 		s.showApps = !s.showApps
 	case 'q':
@@ -340,9 +371,11 @@ func (s *session) run(line string, now time.Time) (string, error) {
 		return s.setVolume(arg)
 	case "stars", "star", "sky":
 		return s.setStars(arg)
+	case "fire":
+		return s.setFire(arg)
 	case "notify":
 		return s.setNotify(arg)
-	case "transparent", "t":
+	case "transparent", "clear", "t": // clear は、キーの案内での呼び方
 		return s.setTransparent(arg)
 	case "apps", "memory", "m": // memory は、メモリの内訳だけだったころの名前
 		switch arg {
