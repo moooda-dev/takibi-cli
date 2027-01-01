@@ -95,3 +95,66 @@ func TestCollapse(t *testing.T) {
 		}
 	}
 }
+
+// 薪を積み終わると元の組み方になり、火がついて、いつもの大きさまで燃え広がること。
+func TestKindle(t *testing.T) {
+	for name, logs := range woodStyles {
+		for _, lay := range []layout{layoutOf(watching, 80, 24), layoutOf(watching, minCols, minRows)} {
+			s := newScene(lay, logs)
+			run(s, 3)
+			s.extinguish()
+			run(s, 15)
+			if !s.kindle() {
+				t.Errorf("%s: 灰になったのに、組み直さない", name)
+			}
+			s.setWood(logs)
+			run(s, 0.3)
+			for _, l := range pile(logs, s.stage.time, 2) {
+				if l.bottom() < 1 {
+					t.Errorf("%s: 始まる前から薪がある", name)
+				}
+			}
+			for s.stage.stacking() {
+				if heatOf(s) > 0 {
+					t.Fatalf("%s: 組み終わる前に燃えた", name)
+				}
+				s.update(0.7)
+			}
+			for i, l := range pile(logs, s.stage.litAt-0.5, 2) {
+				if l != logs[i] {
+					t.Errorf("%s: %d 本目が元の場所にない", name, i)
+				}
+			}
+			run(s, 1)
+			small := heatOf(s)
+			run(s, charTime)
+			if small <= 0 || heatOf(s) < small*1.5 {
+				t.Errorf("%s: 燃え広がらない: %v→%v", name, small, heatOf(s))
+			}
+			if s.stage.phase != burning {
+				t.Errorf("%s: いつもの焚き火に戻らない", name)
+			}
+		}
+	}
+}
+
+// 薪が崩れる前なら、組み直さずに火が戻ること。途中で切り替えても、火の強さが飛ばないこと。
+func TestKindleBeforeCollapse(t *testing.T) {
+	s := newScene(layoutOf(watching, 80, 24), woodStyles["tipi"])
+	run(s, 1)
+	s.extinguish()
+	run(s, 1.5)
+	before := s.stage.levels()
+	if s.kindle() {
+		t.Error("崩れる前なのに組み直した")
+	}
+	if now := s.stage.levels(); now != before {
+		t.Errorf("火をつけたときに様子が飛んだ: %+v→%+v", before, now)
+	}
+	run(s, 1)
+	before = s.stage.levels()
+	s.extinguish()
+	if now := s.stage.levels(); now.power != before.power || now.ember != before.ember {
+		t.Errorf("消したときに様子が飛んだ: %+v→%+v", before, now)
+	}
+}
