@@ -48,9 +48,9 @@ go run ./cmd/takibi
 
 | | |
 |---|---|
-| OS | Tested on macOS. Linux support is included but has not been tested on a real machine |
+| OS | Tested on macOS. Windows and Linux are covered by automated tests only, and have not been tried on a real machine yet |
 | Window size | At least 40 columns × 14 rows. A larger window or a smaller font gives a more detailed fire |
-| Color | A terminal with 24-bit color (true color), such as iTerm2, Ghostty, or the VS Code terminal |
+| Color | A terminal with 24-bit color (true color), such as iTerm2, Ghostty, Windows Terminal, or the VS Code terminal |
 
 ## Getting started
 
@@ -238,12 +238,14 @@ echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
+On Windows, try a terminal opened after you installed Go. If it still isn't found, add `%USERPROFILE%\go\bin` to the Path environment variable.
+
 </details>
 
 <details>
 <summary><b>The colors are wrong, or it doesn't look like a fire</b></summary>
 
-Your terminal may not support 24-bit color. Try iTerm2 or Ghostty. If you are running it inside tmux or similar, try running it outside and compare.
+Your terminal may not support 24-bit color. Try iTerm2 or Ghostty, or Windows Terminal on Windows. If you are running it inside tmux or similar, try running it outside and compare.
 
 </details>
 
@@ -262,9 +264,16 @@ They arrive as notifications from Script Editor. Check that Script Editor is all
 </details>
 
 <details>
+<summary><b>Notifications don't appear (Windows)</b></summary>
+
+They arrive as notifications from Windows PowerShell. Check that it is allowed under Settings → System → Notifications, and that Do not disturb is off.
+
+</details>
+
+<details>
 <summary><b>The campfire sound doesn't play</b></summary>
 
-Check that `~/.config/takibi/fire.mp3` exists. If it does, press `s` to turn the sound on, or raise the volume with `:volume 100`.
+Check that `~/.config/takibi/fire.mp3` (`%USERPROFILE%\.config\takibi\fire.mp3` on Windows) exists. If it does, press `s` to turn the sound on, or raise the volume with `:volume 100`.
 
 </details>
 
