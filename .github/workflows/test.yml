@@ -17,8 +17,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - run: go vet ./...
@@ -27,7 +27,7 @@ jobs:
           TAKIBI_RECORD: ${{ runner.temp }}/screen.txt
       # Windows の実機がなくても見た目を確かめられるよう、画面への出力を残す
       - if: always() && runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-screen
           path: ${{ runner.temp }}/screen.txt
