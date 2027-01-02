@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 
 	"golang.org/x/term"
@@ -37,6 +38,9 @@ func watchKeys() (keys <-chan byte, restore func()) {
 		buf := make([]byte, 32)
 		for {
 			n, err := os.Stdin.Read(buf)
+			if err == io.EOF && !eofStopsKeys {
+				continue
+			}
 			if err != nil {
 				return
 			}

@@ -46,9 +46,9 @@ go run ./cmd/takibi
 
 | | 条件 |
 |---|---|
-| OS | macOS で動作を確認しています。Linux 向けの処理も入っていますが、実機では確認していません |
+| OS | macOS で動作を確認しています。Windows と Linux では、自動テストだけで確認していて、実機ではまだ試していません |
 | 画面の大きさ | 横40×縦14文字以上。大きいほど、また文字が小さいほど、細かくきれいに見えます |
-| 色 | 24ビットカラー（トゥルーカラー）に対応したターミナル。iTerm2、Ghostty、VS Code の内蔵ターミナルなど |
+| 色 | 24ビットカラー（トゥルーカラー）に対応したターミナル。iTerm2、Ghostty、Windows Terminal、VS Code の内蔵ターミナルなど |
 
 ## 使ってみる
 
@@ -236,12 +236,14 @@ echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
+Windows では、Go をインストールしたあとに開いたターミナルで試してください。それでも見つからなければ、`%USERPROFILE%\go\bin` を環境変数の Path に加えてください。
+
 </details>
 
 <details>
 <summary><b>色がおかしい、炎に見えない</b></summary>
 
-ターミナルが24ビットカラーに対応していない可能性があります。iTerm2 や Ghostty などで試してください。tmux などの中で動かしているときは、外で直接起動して比べてみてください。
+ターミナルが24ビットカラーに対応していない可能性があります。iTerm2 や Ghostty、Windows なら Windows Terminal で試してください。tmux などの中で動かしているときは、外で直接起動して比べてみてください。
 
 </details>
 
@@ -260,9 +262,16 @@ source ~/.zshrc
 </details>
 
 <details>
+<summary><b>通知が出ない（Windows）</b></summary>
+
+「Windows PowerShell」からの通知として届きます。「設定 → システム → 通知」で許可されているかと、応答不可がオフかを確認してください。
+
+</details>
+
+<details>
 <summary><b>焚き火の音が鳴らない</b></summary>
 
-`~/.config/takibi/fire.mp3` があるかを確認してください。あれば、`s` でオンにするか、`:volume 100` で音量を上げてください。
+`~/.config/takibi/fire.mp3`（Windows では `%USERPROFILE%\.config\takibi\fire.mp3`）があるかを確認してください。あれば、`s` でオンにするか、`:volume 100` で音量を上げてください。
 
 </details>
 

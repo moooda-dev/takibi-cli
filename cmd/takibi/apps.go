@@ -186,7 +186,11 @@ func appName(path string) string {
 	if i := strings.Index(path, ".app/"); i >= 0 {
 		return filepath.Base(path[:i])
 	}
-	return filepath.Base(path)
+	name := filepath.Base(path)
+	if ext := filepath.Ext(name); strings.EqualFold(ext, ".exe") { // Windows の実行ファイル
+		name = strings.TrimSuffix(name, ext)
+	}
+	return name
 }
 
 // cells は、文字列をターミナルに出したときの幅を返す。日本語などの全角は2マス。

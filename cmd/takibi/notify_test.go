@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -59,7 +60,12 @@ func TestNotifyCommands(t *testing.T) {
 	if n := len(command); command[n-2] != title || command[n-1] != body {
 		t.Errorf("引数になっていない: %q", command)
 	}
-	if notifyCommands("windows", title, body) != nil {
+	for _, part := range notifyCommands("windows", title, body)[0] {
+		if strings.Contains(part, title) {
+			t.Errorf("スクリプトに文章が混ざっている: %q", part)
+		}
+	}
+	if notifyCommands("plan9", title, body) != nil {
 		t.Error("対応していない OS で、コマンドを動かそうとした")
 	}
 }
