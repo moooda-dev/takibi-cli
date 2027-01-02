@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -16,6 +15,8 @@ func TestAppName(t *testing.T) {
 		"/Applications/Example.app/Contents/MacOS/Example":                                             "Example",
 		"/Applications/My Browser.app/Contents/Frameworks/Helper (Renderer).app/Contents/MacOS/Helper": "My Browser",
 		"/usr/local/bin/tool": "tool",
+		"/apps/browser.exe":   "browser",
+		"/apps/EDITOR.EXE":    "EDITOR",
 	} {
 		if got := appName(path); got != want {
 			t.Errorf("%s: got %q, want %q", path, got, want)
@@ -63,16 +64,9 @@ func TestProcessMemory(t *testing.T) {
 
 // CPU 時間を正しく読めること。OS の別の機能で測った、自分の CPU 時間と比べる。
 func TestProcessCPUTime(t *testing.T) {
-	self := func() time.Duration {
-		var r syscall.Rusage
-		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &r); err != nil {
-			t.Fatal(err)
-		}
-		return time.Duration(r.Utime.Nano() + r.Stime.Nano())
-	}
 	for start := time.Now(); time.Since(start) < 300*time.Millisecond; { // CPU を使う
 	}
-	want := self()
+	want := selfCPU(t)
 	times, err := cpuTimes()
 	got := times[int32(os.Getpid())].spent
 	if err != nil || (got-want).Abs() > 100*time.Millisecond {
