@@ -56,6 +56,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	restoreScreen, err := prepareScreen()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot draw on this terminal (try Windows Terminal):", err)
+		os.Exit(1)
+	}
+	defer restoreScreen()
+
 	keys, restoreKeys := watchKeys()
 	defer restoreKeys()
 
